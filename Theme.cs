@@ -42,7 +42,7 @@ partial class Shell {
  protected static FrameworkElement ThemePicker(bool preview){
  var options=Stack(true);var buttons=new Button[3];Action refresh=()=>{
  for(int i=0;i<3;i++){var b=buttons[i];b.Background=B(i==mode?"#E5F2FF":"White");b.BorderBrush=B(i==mode?Blue:Line);System.Windows.Automation.AutomationProperties.SetItemStatus(b,i==mode?"Выбрано":"");}};
- for(int i=0;i<3;i++){int index=i;buttons[i]=Btn(new[]{"Как в Windows","Светлая","Тёмная"}[i],()=>{ApplyTheme(index,!preview);refresh();},new[]{"\uE7F4","\uE706","\uE708"}[i]);options.Children.Add(buttons[i]);}
+ for(int i=0;i<3;i++){int index=i;buttons[i]=Btn(new[]{"Как в системе","Светлая","Тёмная"}[i],()=>{ApplyTheme(index,!preview);refresh();},new[]{"\uE7F4","\uE706","\uE708"}[i]);options.Children.Add(buttons[i]);}
  refresh();var line=new DockPanel();Put(line,options,Dock.Right);Put(line,T("Тема оформления",14,null,true));return line;}
  void SetPalette(){ Resources["PanelColor"]=CopyBrush("White");Resources["FieldColor"]=CopyBrush("#FBFCFE");Resources["TextColor"]=CopyBrush(Ink);Resources["AccentColor"]=CopyBrush(Blue);Resources["LineColor"]=CopyBrush(Line);Resources["SelectionColor"]=CopyBrush("#E5F2FF");
 }

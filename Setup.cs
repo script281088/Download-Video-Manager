@@ -55,12 +55,45 @@ class Setup:Shell{
  string p=Path.Combine(Environment.GetFolderPath(where),product+".lnk"),app=Path.Combine(dir,files[0]);
  dynamic l=sh.CreateShortcut(p);if(remove){if(File.Exists(p)&&l.TargetPath==app)File.Delete(p);}
  else{l.TargetPath=app;l.WorkingDirectory=dir;l.Save();}}}
+ static readonly string DefaultHome=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),product);
+ static void Upgrade(string dir){
+  foreach(var name in new[]{"bin","licenses"})Validate(Path.Combine(dir,name));
+  var stage=Path.Combine(dir,Guid.NewGuid().ToString("N"));
+  var backup=Path.Combine(dir,Guid.NewGuid().ToString("N"));
+  Deploy(stage);
+  var saved=new System.Collections.Generic.List<string>();
+  var added=new System.Collections.Generic.List<string>();
+  try{
+   foreach(var name in files.Concat(notices)){
+    string target=Path.Combine(dir,name),copy=Path.Combine(backup,name);
+    Directory.CreateDirectory(Path.GetDirectoryName(target));
+    if(File.Exists(target)){
+     Directory.CreateDirectory(Path.GetDirectoryName(copy));
+     File.Move(target,copy);saved.Add(name);
+    }
+    File.Move(Path.Combine(stage,name),target);added.Add(name);
+   }
+  }catch(Exception e){
+   foreach(var n in added)File.Delete(Path.Combine(dir,n));
+   foreach(var n in saved)File.Move(Path.Combine(backup,n),Path.Combine(dir,n));
+   EmptyBackup(backup);
+   throw new Exception("Закройте приложение и повторите обновление. "+e.Message);
+  }finally{Clean(stage);}
+  EmptyBackup(backup);
+ }
+ static void EmptyBackup(string path){if(Directory.Exists(path))Clean(path);}
  static void Install(string dir,bool desktop){
- if(Registered()!=null)throw new Exception("Сначала удалите существующую установку Download Video Manager через параметры Windows.");
- Deploy(dir);
+ string old=Registered();
+ if(!string.IsNullOrEmpty(old)&&!string.Equals(Validate(old),dir,StringComparison.OrdinalIgnoreCase)&&Directory.Exists(old))
+  throw new Exception("Для обновления выберите текущую папку: "+old+"\nДля смены папки удалите предыдущую версию.");
+ bool update=Directory.Exists(dir)&&Directory.EnumerateFileSystemEntries(dir).Any();
+ if(update){
+  if(File.Exists(Path.Combine(dir,"portable.flag"))||(old==null&&!(string.Equals(dir,DefaultHome,StringComparison.OrdinalIgnoreCase)&&File.Exists(Path.Combine(dir,files[0]))&&File.Exists(Path.Combine(dir,files[1])))))throw new Exception("Выберите пустую папку или папку установленной программы.");
+  Upgrade(dir);
+ }else Deploy(dir);
  try{using(var k=Registry.LocalMachine.CreateSubKey(key)){
- k.SetValue("DisplayName",product);k.SetValue("DisplayVersion","1.1");k.SetValue("InstallLocation",dir);k.SetValue("DisplayIcon",Path.Combine(dir,files[0]));k.SetValue("UninstallString",Q(Path.Combine(dir,files[1]))+" /remove");k.SetValue("EstimatedSize",460500);}
- Links(dir,desktop,false);}catch{try{Links(dir,true,true);}catch{}Registry.LocalMachine.DeleteSubKeyTree(key,false);Clean(dir);throw;}}
+ k.SetValue("DisplayName",product);k.SetValue("DisplayVersion","1.2");k.SetValue("InstallLocation",dir);k.SetValue("DisplayIcon",Path.Combine(dir,files[0]));k.SetValue("UninstallString",Q(Path.Combine(dir,files[1]))+" /remove");k.SetValue("EstimatedSize",460500);}
+ Links(dir,desktop,false);}catch{if(update)throw;try{Links(dir,true,true);}catch{}Registry.LocalMachine.DeleteSubKeyTree(key,false);Clean(dir);throw;}}
  static void Empty(string dir){
   if(Directory.Exists(dir)&&!Directory.EnumerateFileSystemEntries(dir).Any())Directory.Delete(dir);
  }
@@ -110,10 +143,24 @@ class Setup:Shell{
  bool portable;
  RadioButton portableChoice;
  bool working;TextBox folder;CheckBox shortcut;Button start;TextBlock desc;
+ FrameworkElement ComponentHelp(){
+  var row=Stack(true);
+  Action<string,string> add=(name,info)=>{
+   var help=Btn("?",()=>MessageBox.Show(this,info,name,MessageBoxButton.OK,MessageBoxImage.Information));
+   help.ToolTip=info;help.Height=25;help.Width=25;help.Padding=new Thickness(0);
+   System.Windows.Automation.AutomationProperties.SetName(help,"Справка: "+name);
+   row.Children.Add(T(name,14,Blue));row.Children.Add(Space(help,6,0,18));
+  };
+  add("yt-dlp","Получает сведения о видео по ссылке, выбирает доступные потоки с учётом заданного качества и скачивает их.");
+  add("FFmpeg","Объединяет видео и звук, если сайт передаёт их отдельно. Сохраняет результат в итоговый медиафайл.");
+  add("FFprobe","Анализирует медиафайл и определяет длительность, разрешение и параметры звуковых и видеодорожек.");
+  add("Deno","Среда выполнения JavaScript. Помогает yt-dlp обрабатывать сценарии некоторых сайтов, в том числе YouTube, для получения ссылок на доступные форматы.");
+  return row;
+ }
  void Page(bool done){
  Title="Установка "+product;
  var badge=(FrameworkElement)(done?Confirm(56):Logo(56));
- var top=Box(Stack(true,badge,Space(Stack(false,T(done?(portable?"Портативная версия готова":"Установка завершена"):product,23,null,true),Space(T("Версия 1.1   •   Windows x64   •   Автономная установка",13,Muted),0,4)),16)),"#E3EDFF",0,26);
+ var top=Box(Stack(true,badge,Space(Stack(false,T(done?(portable?"Портативная версия готова":"Установка завершена"):product,23,null,true),Space(T("Версия 1.2   •   Windows x64   •   Автономная установка",13,Muted),0,4)),16)),"#E3EDFF",0,26);
  var p=Stack(false);p.VerticalAlignment=VerticalAlignment.Top;
  var bar=Stack(true);bar.HorizontalAlignment=HorizontalAlignment.Right;
  if(!done){
@@ -124,7 +171,7 @@ class Setup:Shell{
  var label=T("Папка установки",16,null,true);p.Children.Add(label);
  folder=new TextBox{Text=Home,Height=36,VerticalContentAlignment=VerticalAlignment.Center,Padding=new Thickness(9,0,9,0),BorderBrush=B(Line)};
  var line=new DockPanel();Put(line,Space(Btn("Обзор",()=>{using(var d=new Forms.FolderBrowserDialog{Description="Выберите пустую папку",SelectedPath=folder.Text})if(d.ShowDialog()==Forms.DialogResult.OK)folder.Text=d.SelectedPath;}),8),Dock.Right);Put(line,folder);p.Children.Add(Space(line,0,9,0,17));
- p.Children.Add(Box(Stack(false,T("Компоненты в комплекте",14,null,true),Space(T("yt-dlp   •   FFmpeg   •   FFprobe   •   Deno",14,Blue),0,6)),"White",9,14));
+ p.Children.Add(Box(Stack(false,T("Компоненты в комплекте",14,null,true),Space(ComponentHelp(),0,6)),"White",9,14));
  shortcut=new CheckBox{Content="Создать ярлык на рабочем столе",IsChecked=true};p.Children.Add(Space(shortcut,0,18,0,14));
  desc=T("Для всех пользователей   •   450 МБ   •   Потребуются права администратора",12,Muted);p.Children.Add(desc);
  start=Btn("Установить",Begin,"\uE72E",true);bar.Children.Add(start);
@@ -180,9 +227,9 @@ class Setup:Shell{
  string tmp=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".exe");File.Copy(self,tmp);Process.Start(new ProcessStartInfo(tmp,"/finish "+Process.GetCurrentProcess().Id){UseShellExecute=false,WorkingDirectory=Path.GetTempPath()});return 0;}
  if(a.Length==1&&a[0]=="/machine")return MachineRemove();
  if(a.Length==2&&a[0]=="/finish"){try{Process.GetProcessById(int.Parse(a[1])).WaitForExit(5000);}catch{}Remove();return 0;}
- Home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),product);
+ Home=test?DefaultHome:(Registered()??DefaultHome);
  var w=new Setup{Width=596,Height=596,ResizeMode=ResizeMode.CanMinimize};w.Closing+=(o,e)=>e.Cancel=w.working;if(test)ApplyTheme(1,false);w.Page(false);
- if(test){w.Render("setup.png");ApplyTheme(2,false);w.Page(false);w.Render("setup-dark.png");w.portableChoice.IsChecked=true;w.folder.Text=@"C:\Users\User\Desktop\Download Video Manager Portable";w.Render("portable.png");TestRemoval();w.Page(true);w.Render("complete.png");var dir=Validate(Path.GetFullPath("test install "+Guid.NewGuid().ToString("N")));Deploy(dir);File.Copy(Path.Combine(dir,files[0]),"payload.test",true);File.WriteAllText("last-test.txt",dir);return 0;}
+ if(test){w.Render("setup.png");ApplyTheme(2,false);w.Page(false);w.Render("setup-dark.png");w.portableChoice.IsChecked=true;w.folder.Text=@"C:\Users\User\Desktop\Download Video Manager Portable";w.Render("portable.png");TestRemoval();w.Page(true);w.Render("complete.png");var dir=Validate(Path.GetFullPath("test install "+Guid.NewGuid().ToString("N")));Deploy(dir);File.WriteAllText(Path.Combine(dir,"keep.mp4"),"user");File.WriteAllText(Path.Combine(dir,files[0]),"old");Upgrade(dir);if(File.ReadAllText(Path.Combine(dir,"keep.mp4"))!="user")throw new Exception("Upgrade");File.Copy(Path.Combine(dir,files[0]),"payload.test",true);File.WriteAllText("last-test.txt",dir);return 0;}
  w.ShowDialog();return 0;
  }catch(Exception e){if(test)File.WriteAllText("failure.log",e.ToString());else MessageBox.Show(e.Message,product);return 1;}}
 }
