@@ -1,0 +1,12 @@
+﻿Download Video Manager 1.0 • Windows x64
+Пакеты установщика от 23.12.2026
+yt-dlp 2026.12.12 stable
+https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12
+https://github.com/yt-dlp/yt-dlp/blob/2026.12.12/THIRD_PARTY_LICENSES.txt
+FFmpeg + FFprobe N-130574-gcd228d5f72-20261222
+https://github.com/yt-dlp/FFmpeg-Builds/releases
+https://github.com/FFmpeg/FFmpeg/tree/cd228d5f72
+Лицензия FFmpeg находится в bin\FFmpeg-LICENSE.txt.
+Deno 2.9.10
+https://github.com/denoland/deno/releases/tag/v2.9.10
+https://github.com/denoland/deno/blob/v2.9.10/LICENSE.md

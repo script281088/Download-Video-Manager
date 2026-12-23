@@ -1,0 +1,18 @@
+*.exe
+*.zip
+*.log
+*.ico
+*.mp4
+*.test
+*.json
+*.png
+!docs/*.png
+last-test.txt
+/packages/
+/work/
+/test install */
+/???????? */
+/.vs/
+/bin/
+/obj/
+.env
