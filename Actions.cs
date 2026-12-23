@@ -34,12 +34,12 @@ partial class Downloader{
  var p=Stack(false);var w=Dialog("Новая загрузка",p);p.Children.Add(T("Ссылки на видео, по одной в строке",13,Muted));
  var input=new TextBox{Height=100,AcceptsReturn=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,TextWrapping=TextWrapping.Wrap,Padding=new Thickness(8),BorderBrush=B(Line)};
  try{var s=demo?"https://example.org/video":Clipboard.GetText().Trim();if(s.StartsWith("http",StringComparison.OrdinalIgnoreCase))input.Text=s;}catch{}
- p.Children.Add(Space(input,0,6,0,15));var dir=PathField(p,"Сохранить в",cfg.Dir);var quality=new ComboBox{ItemsSource=levels,SelectedIndex=0,Padding=new Thickness(8),Height=36};p.Children.Add(Space(quality,0,0,0,18));
+ p.Children.Add(Space(input,0,6,0,15));var dir=PathField(p,"Сохранить в",cfg.Dir);var quality=new ComboBox{ItemsSource=qualityOrder.Select(id=>levels[id]).ToArray(),SelectedIndex=0,Padding=new Thickness(8),Height=36};p.Children.Add(Space(quality,0,0,0,18));
  p.Children.Add(Stack(true,Btn("Скачать",()=>{
  var urls=input.Text.Split('\n').Select(x=>x.Trim()).Where(x=>x!="").Distinct().ToList();
  if(urls.Count==0||urls.Any(x=>!Valid(x)))throw new Exception("Проверьте ссылки HTTP или HTTPS.");
  var folder=Paths.Writable(dir.Text);
- foreach(var x in urls)cfg.Jobs.Add(new Job{Url=x,Dir=folder,Quality=quality.SelectedIndex,State=5});filter=0;search.Clear();w.Close();Run();},"\uE896",true),Btn("Отмена",w.Close)));if(demo){var outer=new Grid();w.Content=null;outer.Children.Add(p);w.Content=outer;w.SizeToContent=SizeToContent.Manual;w.Height=462;w.Render("new-dark.png");return;}w.Loaded+=(o,e)=>{input.Focus();input.SelectAll();};w.ShowDialog();}
+ foreach(var x in urls)cfg.Jobs.Add(new Job{Url=x,Dir=folder,Quality=qualityOrder[quality.SelectedIndex],State=5});filter=0;search.Clear();w.Close();Run();},"\uE896",true),Btn("Отмена",w.Close)));if(demo){var outer=new Grid();w.Content=null;outer.Children.Add(p);w.Content=outer;w.SizeToContent=SizeToContent.Manual;w.Height=462;w.Render("new-dark.png");return;}w.Loaded+=(o,e)=>{input.Focus();input.SelectAll();};w.ShowDialog();}
  static bool Valid(string x){Uri u;return !Regex.IsMatch(x,"[\"\\s\\\\]")&&Uri.TryCreate(x,UriKind.Absolute,out u)&&(u.Scheme=="http"||u.Scheme=="https")&&u.Host!="";}
  void Stop(Job j){var proc=j.Proc;if(proc!=null&&!proc.HasExited){
  using(var kill=Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"taskkill.exe"),"/PID "+proc.Id+" /T /F"){UseShellExecute=false,CreateNoWindow=true}))kill.WaitForExit(3000);
@@ -47,7 +47,7 @@ partial class Downloader{
  j.Proc=null;j.State=2;j.Speed="";}
  void Run(){if(closing)return;Refresh();if(cfg.Jobs.Any(x=>x.State==1))return;var j=cfg.Jobs.FirstOrDefault(x=>x.State==5);if(j!=null)Start(j);}
  string Arguments(Job j){
- string limit=j.Quality==0?"":" -S res:"+new[]{"","2160","1080","720","480"}[j.Quality];
+ string limit=j.Quality==0?"":" -S res:"+resolutions[j.Quality];
  string ff=File.Exists(Path.Combine(Component(1),"ffmpeg.exe"))?" --ffmpeg-location "+Q(Path.Combine(Component(1),"ffmpeg.exe")):"";
  string deno=File.Exists(Path.Combine(Component(2),"deno.exe"))?" --js-runtimes "+Q("deno:"+Path.Combine(Component(2),"deno.exe")):"";
  return "--ignore-config --no-playlist --no-simulate --no-overwrites --continue --progress --newline --encoding utf-8 --windows-filenames --trim-filenames 170 "+

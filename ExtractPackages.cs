@@ -7,8 +7,8 @@ class ExtractPackages
 {
     static int Main()
     {
-        const string expected = "64DA009BBF9A0CA7636E8B6AF04C127F3CEE451090B3D4B3CEB685C21B9A0CC5";
-        var path = Path.GetFullPath("DownloadVideo-Setup-x64.exe");
+        const string expected = "8CD0C55F538399BFC1CDA097F65F276CA62B24BAE98BE078C05F94288AD581E3";
+        var path = Path.GetFullPath(File.Exists("DVM-1.3.1-Setup-x64.exe") ? "DVM-1.3.1-Setup-x64.exe" : "DownloadVideo-Setup-x64.exe");
         using (var file = File.OpenRead(path))
         using (var hash = SHA256.Create())
         {

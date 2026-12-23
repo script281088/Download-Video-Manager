@@ -36,7 +36,10 @@ partial class Downloader:Shell{
  string[] filters={"Все загрузки","Загружаются","На паузе","Завершены","Ошибки","В очереди"};
  string[] icons={"\uE8FD","\uE896","\uE769","\uE73E","\uE783","\uE823"};
  string[] colors={Blue,Blue,"#AB6000","#09834D","#C33838",Muted};
- string[] levels={"Лучшее качество","До 2160p","До 1080p","До 720p","До 480p"};
+ // Queue IDs are persistent. Keep display order separate from storage order.
+ static readonly int[] resolutions={0,2160,1080,720,480,1440};
+ static readonly int[] qualityOrder={0,1,5,2,3,4};
+ static readonly string[] levels={"Лучшее качество","До 2160p (4K)","До 1080p (Full HD)","До 720p (HD)","До 480p (SD)","До 1440p (2K / QHD)"};
  StackPanel nav=Stack(false),rows=Stack(false);
  TextBlock heading=T("",25,null,true),foot=T("",12,Muted),dest=T("",12,Muted);
  TextBox search=new TextBox{Width=166,Height=34,VerticalContentAlignment=VerticalAlignment.Center,BorderThickness=new Thickness(0),ToolTip="Поиск по названию или ссылке"};
