@@ -54,8 +54,8 @@ partial class Downloader:Shell{
  if(File.Exists(settings))cfg=json.Deserialize<Config>(File.ReadAllText(settings));
  cfg.Tools=Fetch.Built;
  foreach(var j in cfg.Jobs)if(j.State==1||j.State==5)j.State=2;}
- var side=new DockPanel{Width=218};Put(side,Space(Stack(true,Logo(36),Space(T("Download Video",17,null,true),10)),18,24,0,36));
- Put(side,Space(T("БИБЛИОТЕКА",11,Muted,true),22,0,0,10));Put(side,nav);
+ var side=new DockPanel{Width=218};
+ Put(side,Space(T("БИБЛИОТЕКА",11,Muted,true),22,24,0,10));Put(side,nav);
  var prefs=Btn("Настройки",Prefs,"\uE713");prefs.HorizontalContentAlignment=HorizontalAlignment.Left;
  Put(side,Space(prefs,12,0,4,18),Dock.Bottom);
  Put(side,new Grid());var root=new DockPanel();Put(root,Box(side,"White",0),Dock.Left);var body=new DockPanel();Put(root,Space(body,26,22,26,14));

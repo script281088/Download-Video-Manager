@@ -9,6 +9,9 @@ partial class Downloader {
  [STAThread] public static int Main(){
  try{
  if(!qualityOrder.Select(id=>resolutions[id]).SequenceEqual(new[]{0,2160,1440,1080,720,480})||resolutions[2]!=1080||resolutions[5]!=1440)throw new Exception("Quality mapping");
+ var sample=InstallerName(new Version(1,3,2,0));var hex=new string('a',64);
+ if(sample!="DVM-1.3.2-Setup-x64.exe"||InstallerDigest(hex+"  "+sample+"\n",sample)!="sha256:"+hex)throw new Exception("Installer manifest");
+ try{InstallerDigest(hex+"  wrong.exe",sample);throw new Exception("Invalid asset accepted");}catch(System.IO.InvalidDataException){}
  if(ParseAppVersion("Download Video Manager 1.3.1 • Windows x64")!=new Version(1,3,1,0)||ParseAppVersion("Download Video Manager 1.10")<=new Version(1,9,0,0))throw new Exception("Version comparison");
  var headers=new System.Net.WebHeaderCollection();
  if(!Fetch.Describe(403,headers,true,"").Contains("Доступ запрещён"))throw new Exception("403");

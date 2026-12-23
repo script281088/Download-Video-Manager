@@ -135,7 +135,7 @@ class Fetch{
  if(!apply)return Exec(baseDeno,"upgrade --dry-run "+c,90000).Replace("\r"," ").Replace("\n"," ");
  progress("Deno • загрузка через deno upgrade");Exec(baseDeno,"upgrade --force --no-delta --output \""+exe+"\" "+c,300000);
  }else using(var web=new WebClient()){
- web.Headers["User-Agent"]="DownloadVideoManager/1.3.1";
+ web.Headers["User-Agent"]="DownloadVideoManager/1.3.2";
  string repo=i==0?"yt-dlp/yt-dlp"+(c=="stable"?"":"-"+c+"-builds"):i==1?(c=="master"?"yt-dlp/FFmpeg-Builds":"FFmpeg-Builds/FFmpeg-Builds"):"denoland/deno";
  var release=Lookup(web,repo,i,c,apply,progress);
  var a=Pick(release,i,c);
@@ -162,7 +162,31 @@ partial class Downloader{
   if(!m.Success||!Version.TryParse(m.Groups[1].Value,out v))throw new FormatException("Не удалось определить версию в main.");
   return new Version(v.Major,v.Minor,Math.Max(0,v.Build),Math.Max(0,v.Revision));
  }
+ static string InstallerName(Version v){return "DVM-"+v.ToString(v.Revision==0?3:4)+"-Setup-x64.exe";}
+ static string InstallerDigest(string sums,string name){
+  foreach(string line in sums.Split('\n')){
+   var parts=Regex.Split(line.Trim(),@"\s+");
+   if(parts.Length==2&&parts[1]==name&&Regex.IsMatch(parts[0],"^[a-fA-F0-9]{64}$"))return "sha256:"+parts[0].ToLowerInvariant();
+  }
+  throw new InvalidDataException("Нет контрольной суммы для этой версии. Повторите проверку позже.");
+ }
+ static string GetInstaller(Version v){
+  if(v<=installedApp)throw new InvalidOperationException();
+  string name=InstallerName(v),folder=Path.Combine(Path.GetTempPath(),"DVM-"+Guid.NewGuid().ToString("N"));
+  using(var web=new WebClient()){
+   web.Headers["User-Agent"]="DownloadVideoManager/"+installedApp.ToString(3);
+   string digest=InstallerDigest(Encoding.UTF8.GetString(web.DownloadData("https://raw.githubusercontent.com/script281088/Download-Video-Manager/main/SHA256SUMS.txt")).TrimStart('﻿'),name);
+   Directory.CreateDirectory(folder);
+   string path=Path.Combine(folder,name);
+   try{
+    web.DownloadFile("https://github.com/script281088/Download-Video-Manager/releases/download/v"+v.ToString(v.Revision==0?3:4)+"/"+name,path);
+    if(Fetch.Hash(path)!=digest)throw new InvalidDataException("Ошибка SHA-256. Запуск отменён.");
+    return path;
+   }catch{if(File.Exists(path))File.Delete(path);throw;}
+  }
+ }
  static Version CheckApp(){
+  ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
   if(availableApp!=null&&DateTime.UtcNow<nextAppCheck)return availableApp;
   var request=(HttpWebRequest)WebRequest.Create("https://raw.githubusercontent.com/script281088/Download-Video-Manager/main/Components.txt");
   request.Timeout=request.ReadWriteTimeout=12000;
@@ -179,31 +203,48 @@ partial class Downloader{
  var p=Stack(false);var w=Dialog("Настройки",p);w.Width=732;p.Children.Add(Space(ThemePicker(demo),0,0,0,18));
  var dir=PathField(p,"Папка для новых загрузок • существующие задания сохранят свои пути",cfg.Dir);
  p.Children.Add(Space(T("Обновление приложения",18,null,true),0,2,0,9));
- var appStatus=T("Проверка только вручную",13,Muted);
- var appCheck=Btn("Проверить версию",()=>{});
- var releases=Btn("Релизы",()=>Process.Start(new ProcessStartInfo("https://github.com/script281088/Download-Video-Manager/releases"){UseShellExecute=true}));
- releases.Visibility=Visibility.Collapsed;
- var appLine=new DockPanel();
- Put(appLine,Stack(true,releases,appCheck),Dock.Right);
- Put(appLine,Stack(false,T("Download Video Manager  "+installedApp.ToString(3)+"   •   main",14,null,true),Space(appStatus,0,4)));
- p.Children.Add(Space(Box(appLine,"White",9,12),0,0,0,13));
+ var appStatus=T("Только вручную",13,Muted);appStatus.Width=300;
+ var appCheck=Btn("Проверить версию",()=>{});var upgrade=Btn("Обновить",()=>{},"\uE895");
+ upgrade.IsEnabled=false;upgrade.Height=appCheck.Height=30;
+ Version target=null;
+ var appHead=Stack(true);var appLine=Stack(true);
+ var values=new[]{"Download Video Manager",installedApp.ToString(3),"main","—"};
+ var avail=T("—",13,Blue);
+ foreach(var title in new[]{"Приложение","Установлено","Канал","Доступно"}){
+  int i=appHead.Children.Count;var label=T(title,12,Muted,true);
+  var value=i==3?avail:T(values[i],14,null,i==0);
+  label.Width=value.Width=new[]{210,126,110,171}[i];appHead.Children.Add(label);appLine.Children.Add(value);
+ }
+ p.Children.Add(Space(appHead,12,0,0,6));
+ p.Children.Add(Space(Box(Stack(false,appLine,Space(Stack(true,upgrade,appCheck,Space(appStatus,8)),0,9)),"White",9,12),0,0,0,13));
  p.Children.Add(Space(T("Обновление компонентов",18,null,true),0,4,0,10));
  var msg=T("Выберите канал и нажмите «Проверить». Обновления действуют для текущего пользователя.",13,Muted);msg.TextWrapping=TextWrapping.Wrap;msg.MaxHeight=62;
  var choices=new ComboBox[3];var current=new TextBlock[3];var latest=new TextBlock[3];
  var table=Stack(false);table.HorizontalAlignment=HorizontalAlignment.Stretch;
  var head=Stack(true);foreach(var h in new[]{"Компонент","Установлено","Канал","Доступно"}){var t=T(h,12,Muted,true);t.Width=new[]{145,191,110,171}[head.Children.Count];head.Children.Add(t);}table.Children.Add(Space(head,12,0,0,6));
  Button check=null;
- Action<bool> lockUi=on=>{busy=on;table.IsEnabled=appCheck.IsEnabled=check.IsEnabled=!on;};
+ Action<bool> lockUi=on=>{busy=on;upgrade.IsEnabled=!on&&target!=null;table.IsEnabled=appCheck.IsEnabled=check.IsEnabled=!on;};
  appCheck.Click+=async(o,e)=>{
   if(busy)return;
   lockUi(true);appStatus.Text="Проверка версии в main…";appStatus.ToolTip=null;
-  releases.Visibility=Visibility.Collapsed;
+  target=null;avail.Text="—";
   try{
    var v=await Task.Run(()=>CheckApp());
    bool newer=v>installedApp;
-   appStatus.Text=newer?"В main доступна версия "+v.ToString(v.Revision==0?3:4):"Новых версий в main нет";
-   if(newer)releases.Visibility=Visibility.Visible;
+   avail.Text=v.ToString(v.Revision==0?3:4);
+   appStatus.Text=newer?"Доступна новая версия":"Новых версий нет";
+   if(newer)target=v;
   }catch(Exception ex){appStatus.Text="Проверка не удалась. Подробности при наведении.";appStatus.ToolTip=ex.Message;}
+  finally{lockUi(false);}
+ };
+ upgrade.Click+=async(o,e)=>{
+  if(busy||target==null)return;
+  lockUi(true);appStatus.Text="Загрузка и проверка SHA-256…";
+  try{
+   var path=await Task.Run(()=>GetInstaller(target));
+   if(Process.Start(new ProcessStartInfo(path){UseShellExecute=true})==null)throw new Exception("Не удалось запустить установщик.");
+   lockUi(false);w.Close();Close();
+  }catch(Exception ex){appStatus.Text="Обновление прервано";appStatus.ToolTip=ex.Message;MessageBox.Show(w,ex.Message,"Download Video Manager");}
   finally{lockUi(false);}
  };
  Action<string> status=s=>Dispatcher.Invoke(()=>{msg.Text=s;msg.ToolTip=s;});
@@ -226,5 +267,5 @@ partial class Downloader{
  w.Closing+=(o,e)=>e.Cancel=busy;
  p.Children.Add(Stack(true,check,Btn("Журнал",()=>{if(!File.Exists(Fetch.LogPath)){MessageBox.Show("Записей пока нет.");return;}Process.Start("notepad.exe",Q(Fetch.LogPath));}),Btn("Сохранить",()=>{if(busy)return;for(int n=0;n<3;n++)cfg.Channel[n]=(string)choices[n].SelectedItem;SetDestination(dir.Text);w.Close();},"",true),Btn("Закрыть",w.Close)));
  if(demo){var outer=new Grid();w.Content=null;outer.Children.Add(p);w.Content=outer;w.SizeToContent=SizeToContent.Manual;w.Height=825;w.Render(Dark?"updates-dark.png":"updates.png");return;}
- w.SizeToContent=SizeToContent.Manual;w.Height=Math.Min(825,SystemParameters.WorkArea.Height);var content=(FrameworkElement)w.Content;w.Content=null;w.Content=new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};w.ShowDialog();}
+ w.SizeToContent=SizeToContent.Manual;w.Height=Math.Min(868,SystemParameters.WorkArea.Height);var content=(FrameworkElement)w.Content;w.Content=null;w.Content=new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};w.ShowDialog();}
 }
