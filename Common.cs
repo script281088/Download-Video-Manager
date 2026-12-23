@@ -7,7 +7,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Markup;
 using System.Diagnostics;
 using System.Reflection;
-[assembly:AssemblyVersion("1.4.0.0")]
+[assembly:AssemblyVersion("1.4.1.0")]
 [assembly:AssemblyProduct("Download Video Manager")]
 static class Paths {
  public static readonly string Base=AppDomain.CurrentDomain.BaseDirectory;
@@ -28,7 +28,7 @@ partial class Shell:Window {
  protected static string Blue="#2F5FE0", Ink="#16181D", Muted="#5D636E", Line="#E2E4E8", Bg="#FFFFFFFF", Side="#F5F6F7", Field="#F0F1F3", Pick="#E4E6EA", Good="#0B7A4B", Warn="#915400", Bad="#BF2F2A";
  // Line icons on an 18 x 18 grid. They look the same on every system.
  protected const string IconList="M3,4.5 H15 M3,9 H15 M3,13.5 H15",IconLoad="M9,3 V12 M5.5,8.5 L9,12 12.5,8.5 M4,15 H14",IconClock="M9,2.5 A6.5,6.5 0 1 1 8.99,2.5 M9,5.5 V9 L11.5,10.5",IconPause="M6.5,4 V14 M11.5,4 V14",
- IconCheck="M3.5,9.5 L7,13 14.5,5",IconAlert="M9,2.5 A6.5,6.5 0 1 1 8.99,2.5 M9,5.8 V9.5 M9,12.2 V12.3",IconClose="M4.5,4.5 L13.5,13.5 M13.5,4.5 L4.5,13.5",IconFolder="M2,4.5 H7 L8.6,6.5 H16 V14.5 H2 Z",
+ IconCheck="M3.5,9.5 L7,13 14.5,5",IconAlert="M9,2.5 A6.5,6.5 0 1 1 8.99,2.5 M9,5.8 V9.5 M9,12.2 V12.3",IconClose="M4.5,4.5 L13.5,13.5 M13.5,4.5 L4.5,13.5",
  IconFind="M11.6,7.2 A4.6,4.6 0 1 1 11.59,7.1 M10.6,10.6 L15,15",IconTune="M2,5 H9.5 M14,5 H16 M2,13 H4 M8.5,13 H16 M13.8,5 A2.1,2.1 0 1 1 13.79,4.9 M8.4,13 A2.1,2.1 0 1 1 8.39,12.9",
  IconLink="M7.6,10.4 A3.2,3.2 0 0 0 12.1,10.4 L14.8,7.7 A3.2,3.2 0 0 0 10.3,3.2 L9.4,4.1 M10.4,7.6 A3.2,3.2 0 0 0 5.9,7.6 L3.2,10.3 A3.2,3.2 0 0 0 7.7,14.8 L8.6,13.9";
  protected static SolidColorBrush B(string s){return Paint(s);}

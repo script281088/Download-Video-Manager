@@ -49,13 +49,13 @@ partial class Downloader:Shell{
  static readonly string[] levels={"Лучшее качество","До 2160p (4K)","До 1080p (Full HD)","До 720p (HD)","До 480p (SD)","До 1440p (2K / QHD)"};
  const int MaxParallel=5;
  StackPanel nav=Stack(false),rows=Stack(false);
- TextBlock heading=T("",24,null,true),notice=T("",13,Bad),folderName=T("",14),speedTotal=T("",14,Muted);
+ TextBlock heading=T("",24,null,true),notice=T("",13,Bad),speedTotal=T("",14,Muted);
  TextBox search=new TextBox{Height=34,ToolTip="Поиск по названию или ссылке"};
  TextBox links=new TextBox{AcceptsReturn=true,FontSize=15,MaxLines=4,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,ToolTip="Несколько ссылок вставляйте по одной в строке"};
  ComboBox quality;
- Button pause,play,clear,prefsButton,folderButton;
+ Button pause,play,clear,prefsButton;
  DockPanel library;FrameworkElement prefsPage;ContentControl page=new ContentControl{Focusable=false};
- bool inPrefs;string target;Action prefsSync;
+ bool inPrefs;Action prefsSync;
  bool Ready(){return File.Exists(Path.Combine(Component(0),"yt-dlp.exe"));}
  int Limit(){return Math.Max(1,Math.Min(MaxParallel,cfg.Parallel));}
  void Say(string text){notice.Text=text;notice.ToolTip=text;notice.Visibility=text==""?Visibility.Collapsed:Visibility.Visible;}
@@ -98,9 +98,6 @@ partial class Downloader:Shell{
  void ShowLibrary(){if(inPrefs){inPrefs=false;Draw();UpdateLayout();}}
  FrameworkElement AddBar(){
  var bar=new DockPanel();var go=Btn("Скачать",AddLinks,"",true);go.Height=48;go.Padding=new Thickness(24,0,24,0);go.Margin=new Thickness(8,0,0,0);go.VerticalAlignment=VerticalAlignment.Top;Put(bar,go,Dock.Right);
- var name=Stack(true,Pic(IconFolder),Space(folderName,9));folderName.MaxWidth=170;
- folderButton=Btn("",()=>{using(var d=new Forms.FolderBrowserDialog{Description="Папка для следующих загрузок",SelectedPath=target??cfg.Dir})if(d.ShowDialog()==Forms.DialogResult.OK){target=Paths.Writable(d.SelectedPath);Draw();}});
- folderButton.Content=name;folderButton.Height=48;folderButton.Margin=new Thickness(8,0,0,0);folderButton.VerticalAlignment=VerticalAlignment.Top;Put(bar,folderButton,Dock.Right);
  quality=new ComboBox{ItemsSource=qualityOrder.Select(id=>levels[id]).ToArray(),SelectedIndex=0,Height=48,Width=176,Margin=new Thickness(8,0,0,0),VerticalAlignment=VerticalAlignment.Top,ToolTip="Качество"};
  System.Windows.Automation.AutomationProperties.SetName(quality,"Качество");Put(bar,quality,Dock.Right);
  var box=Input(links,48);box.Child=null;var line=new DockPanel();Put(line,Space(Pic(IconLink,Muted,20),4,0,8),Dock.Left);
@@ -119,7 +116,6 @@ partial class Downloader:Shell{
  void Draw(){
  tight=(ActualWidth>0?ActualWidth:Width)<1180;
  nav.Children.Clear();rows.Children.Clear();heading.Text=filters[filter];
- var folder=target??cfg.Dir;folderName.Text=Path.GetFileName(folder.TrimEnd('\\'));if(folderName.Text=="")folderName.Text=folder;folderName.Visibility=tight?Visibility.Collapsed:Visibility.Visible;folderButton.ToolTip="Папка для следующих загрузок • "+folder;
  int[] counts=new int[6];counts[0]=cfg.Jobs.Count;foreach(var j in cfg.Jobs)counts[j.State]++;
  foreach(int n in navOrder){int k=n;var b=Btn("",()=>{filter=k;inPrefs=false;Draw();});NavLook(b,icons[k],filters[k],counts[k].ToString(),!inPrefs&&k==filter);nav.Children.Add(Space(b,0,0,0,4));}
  NavLook(prefsButton,IconTune,"Настройки","",inPrefs);

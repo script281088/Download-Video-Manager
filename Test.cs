@@ -18,7 +18,11 @@ partial class Downloader {
  if(!Fetch.Describe(403,headers,true,"").Contains("Доступ запрещён"))throw new Exception("403");
  headers["X-RateLimit-Remaining"]="0";headers["X-RateLimit-Reset"]="2000000000";
  if(!Fetch.Describe(403,headers,true,"").Contains("2033"))throw new Exception("Rate reset");
- if(Fetch.Checksum(new string('f',64)+"  yt-dlp_x86.exe\n"+new string('a',64)+" *yt-dlp.exe\r\n")!="sha256:"+new string('a',64))throw new Exception("Checksum");
+ var sums=Fetch.Listed(new string('f',64)+"  yt-dlp_x86.exe\n"+new string('a',64)+" *yt-dlp.exe\r\n","yt-dlp/yt-dlp",0);var file=Fetch.Pick(sums,0,"stable");
+ if(sums.assets.Length!=2||file.digest!="sha256:"+new string('a',64)||file.browser_download_url!="https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe")throw new Exception("Checksum");
+ var builds=Fetch.Listed(new string('b',64)+"  ffmpeg-n8.1-latest-win64-gpl-8.1.zip\n"+new string('c',64)+"  ffmpeg-n9.1-latest-win64-gpl-9.1.zip\n"+new string('d',64)+"  ffmpeg-master-latest-win64-gpl.zip\n","FFmpeg-Builds/FFmpeg-Builds",1);
+ if(Fetch.Pick(builds,1,"release").digest!="sha256:"+new string('c',64)||!Fetch.Pick(builds,1,"master").browser_download_url.Contains("/releases/download/latest/"))throw new Exception("FFmpeg checksums");
+ if(Fetch.Pick(Fetch.Listed("\r\nAlgorithm : SHA256\r\nHash      : "+new string('E',64)+"\r\nPath      : C:\\a\r\n","denoland/deno",2),2,"stable").digest!="sha256:"+new string('e',64))throw new Exception("Deno checksum");
  var app=new Application();var w=new Downloader(true);var dir=Path.GetFullPath("work");
  w.cfg.Tools=dir;w.cfg.Dir=dir;w.cfg.Jobs.Add(new Job{Dir=dir,Url="https://example.org/error",State=5});w.cfg.Jobs.Add(new Job{Dir=dir,Url="https://example.org/?video=A&v=2",State=5});
  if(new Config().Dir!=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Video","DownloadVideoManager"))throw new Exception("Default video path");
@@ -29,7 +33,7 @@ partial class Downloader {
  try{w.SetDestination("relative");throw new Exception("Relative path accepted");}
  catch(Exception ex){if(ex.Message=="Relative path accepted"||w.cfg.Dir!=next)throw;}
  if(json.Deserialize<Config>("{\"Dir\":\"C:\\\\Old\",\"FolderConfirmed\":true,\"Jobs\":[]}").Parallel!=2)throw new Exception("Limit in an old queue");
- if(Fetch.Newer(0,"2026.12.12  /  stable","stable","2026.12.12")||!Fetch.Newer(0,"2026.12.12  /  stable","stable","2026.12.20")||!Fetch.Newer(0,"2026.12.12  /  stable","nightly","2026.12.12")||!Fetch.Newer(0,"2026.12.12  /  stable","stable","Доступно через Releases"))throw new Exception("yt-dlp comparison");
+ if(Fetch.Newer(0,"2026.12.12  /  stable","stable","2026.12.12")||!Fetch.Newer(0,"2026.12.12  /  stable","stable","2026.12.20")||!Fetch.Newer(0,"2026.12.12  /  stable","nightly","2026.12.12"))throw new Exception("yt-dlp comparison");
  if(Fetch.Newer(1,"N-130574 · 22.12.26  /  master","master","master · 2026-12-22")||!Fetch.Newer(1,"N-130574-gcd228d5f72-20261222  /  master","master","master · 2026-12-28"))throw new Exception("FFmpeg comparison");
  if(Fetch.Newer(2,"2.9.10  /  stable","stable","v2.9.10")||!Fetch.Newer(2,"2.9.10  /  stable","stable","v2.10.0"))throw new Exception("Deno comparison");
  // Four slow jobs check the limit. Two jobs with one title must take turns.

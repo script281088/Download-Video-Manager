@@ -13,6 +13,7 @@ using System.Windows.Controls;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 class Fetch{
+ static readonly string Agent="DownloadVideoManager/"+typeof(Fetch).Assembly.GetName().Version.ToString(3);
  static readonly Dictionary<string,Tuple<DateTime,Release>> cache=new Dictionary<string,Tuple<DateTime,Release>>();
  static DateTime retryUtc;
  static string blocked;
@@ -43,62 +44,58 @@ class Fetch{
    return Describe((int)response.StatusCode,response.Headers,api,body);
   }
  }
- static Release Lookup(WebClient web,string repo,int i,string c,bool apply,Action<string> progress){
+ static string Repo(int i,string c){return i==0?"yt-dlp/yt-dlp"+(c=="stable"?"":"-"+c+"-builds"):i==1?(c=="master"?"yt-dlp/FFmpeg-Builds":"FFmpeg-Builds/FFmpeg-Builds"):"denoland/deno";}
+ static string Base(string repo,int i){return "https://github.com/"+repo+(i==1?"/releases/download/latest/":"/releases/latest/download/");}
+ // Published checksum lists have no request limit, unlike the GitHub API.
+ public static Release Listed(string data,string repo,int i){
+  string url=Base(repo,i);var list=new List<Asset>();
+  Action<string,string> add=(name,hash)=>list.Add(new Asset{name=name,digest="sha256:"+hash.ToLowerInvariant(),browser_download_url=url+name});
+  foreach(Match m in Regex.Matches(data,@"(?im)^([0-9a-f]{64})[ \t]+\*?([\w.+-]+)[ \t]*\r?$"))add(m.Groups[2].Value,m.Groups[1].Value);
+  if(i==2&&list.Count==0){var m=Regex.Match(data,@"(?im)^Hash[ \t]*:[ \t]*([0-9a-f]{64})[ \t]*\r?$");if(m.Success)add(DenoFile,m.Groups[1].Value);}
+  if(list.Count==0)throw new Exception("В релизе нет контрольных сумм SHA-256.");
+  return new Release{assets=list.ToArray()};
+ }
+ static Release Api(WebClient web,string repo,int i,string c){
   string key=repo+"/"+c;
   Tuple<DateTime,Release> hit;
   if(cache.TryGetValue(key,out hit)&&hit.Item1>DateTime.UtcNow){Log(i,c,"Версия получена из кеша");return hit.Item2;}
-  string reason=blocked;bool native=false;
-  if(DateTime.UtcNow>=retryUtc){
-   try{
-    string raw=web.DownloadString("https://api.github.com/repos/"+repo+"/releases/"+(i==1?"tags/latest":"latest"));
-    var release=new JavaScriptSerializer{MaxJsonLength=32000000}.Deserialize<Release>(raw);
-    Pick(release,i,c);
-    cache[key]=Tuple.Create(DateTime.UtcNow.AddMinutes(10),release);
-    return release;
-   }catch(WebException e){native=e.Response==null;reason=Explain(e,true);}
-  }
-  Log(i,c,reason);
-  if(i!=0)throw new Exception(reason);
-  progress("yt-dlp • проверка через GitHub Releases");
+  if(DateTime.UtcNow<retryUtc){Log(i,c,blocked);throw new Exception(blocked);}
   try{
-   string url="https://github.com/"+repo+"/releases/latest/download/";
-   string digest=Checksum(web.DownloadString(url+"SHA2-256SUMS"));
-   var release=new Release{tag_name="Доступно через Releases",assets=new[]{new Asset{name="yt-dlp.exe",digest=digest,browser_download_url=url+"yt-dlp.exe"}}};
-   if(!native)cache[key]=Tuple.Create(DateTime.UtcNow.AddMinutes(10),release);
-   release.native=native&&apply;
-   Log(i,c,"GitHub Releases • получена SHA-256");
+   string raw=web.DownloadString("https://api.github.com/repos/"+repo+"/releases/"+(i==1?"tags/latest":"latest"));
+   var release=new JavaScriptSerializer{MaxJsonLength=32000000}.Deserialize<Release>(raw);
+   Pick(release,i,c);
+   cache[key]=Tuple.Create(DateTime.UtcNow.AddMinutes(10),release);
    return release;
-  }catch(WebException ex){throw new Exception(reason+" "+Explain(ex,false));}
+  }catch(WebException e){string reason=Explain(e,true);Log(i,c,reason);throw new Exception(reason);}
  }
- public static string Checksum(string data){
-  var m=Regex.Match(data,@"(?im)^([0-9a-f]{64})[ \t]+\*?yt-dlp\.exe[ \t]*\r?$");
-  if(!m.Success)throw new Exception("В SHA2-256SUMS нет контрольной суммы yt-dlp.exe.");
-  return "sha256:"+m.Groups[1].Value.ToLowerInvariant();
- }
- static void Download(WebClient web,Release release,Asset a,string file,string c,Action<string> progress){
-  if(release.native){
-   progress("yt-dlp • штатное обновление временной копии");
-   File.Copy(Path.Combine(Built,"yt-dlp.exe"),file);
-   try{
-    Exec(file,"--ignore-config --no-plugin-dirs --update-to "+c,120000);
-    if(Hash(file)==a.digest)return;
-   }catch(Exception){Log(0,c,"Штатное обновление не завершено");}
-   File.Delete(file);
-  }
-  web.DownloadFile(a.browser_download_url,file);
+ static Release Lookup(WebClient web,string repo,int i,string c){
+  try{
+   var release=Listed(web.DownloadString(Base(repo,i)+(i==0?"SHA2-256SUMS":i==1?"checksums.sha256":DenoFile+".sha256sum")),repo,i);
+   Pick(release,i,c);Log(i,c,"GitHub Releases • получена SHA-256");return release;
+  }catch(WebException e){Log(i,c,Explain(e,false));}
+  catch(InvalidOperationException){Log(i,c,"В списке SHA-256 нет нужного файла");}
+  return Api(web,repo,i,c);
  }
 
- public class Release{[ScriptIgnore]public bool native;public string tag_name{get;set;}public Asset[] assets{get;set;}}
+ public class Release{public string tag_name{get;set;}public Asset[] assets{get;set;}}
  public class Asset{public string name{get;set;}public string digest{get;set;}public string browser_download_url{get;set;}public string updated_at{get;set;}}
  public static string[][] Channels={new[]{"stable","nightly","master"},new[]{"master","release"},new[]{"stable","lts","rc","canary"}};
  public static string[] Names={"yt-dlp","FFmpeg + FFprobe","Deno"};
  public static string[] Files={"yt-dlp.exe","ffmpeg.exe","deno.exe"};
+ const string DenoFile="deno-x86_64-pc-windows-msvc.zip";
+ // SHA-256 of the archives in the installer. yt-dlp is a single file and is hashed directly.
+ static readonly string[] Packages={null,"sha256:51ae6b6504f94d19d21c76995dfa990866bd145bd95789ef24ec46aca8bcbf21","sha256:a450f28de01bcad49005eb4a1963883e871c19a0a1f642292882e5d079f3482d"};
  public static string[] Versions={"2026.12.12","N-130574 · 22.12.26","2.9.10"};
  public static string Root=Path.Combine(Paths.Profile,"components");
  public static string Built=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"bin");
  public static string Active(int i){
  var p=Path.Combine(Root,i+".active");if(File.Exists(p)){var id=File.ReadAllText(p);if(Regex.IsMatch(id,"^[0-9a-f]{32}$")){var dir=Path.Combine(Root,id);if(File.Exists(Path.Combine(dir,Files[i]))&&(i!=1||File.Exists(Path.Combine(dir,"ffprobe.exe"))))return dir;}}return Built;}
- public static string Current(int i){string path=Active(i);if(path==Built||!File.Exists(Path.Combine(path,"version.txt")))return Versions[i]+"  /  "+Channels[i][0];return File.ReadAllText(Path.Combine(path,"version.txt"));}
+ public static string Current(int i){string path=Active(i);if(path==Built||!File.Exists(Path.Combine(path,"version.txt")))return Versions[i]+"  /  "+Channels[i][0];return File.ReadLines(Path.Combine(path,"version.txt")).First();}
+ // Digest of the installed package, or null when an older version of the app did not record it.
+ public static string Digest(int i){
+  string path=Active(i);if(i==0)return Hash(Path.Combine(path,Files[0]));if(path==Built)return Packages[i];
+  var note=Path.Combine(path,"version.txt");var line=File.Exists(note)?File.ReadLines(note).Skip(1).FirstOrDefault():null;
+  return line!=null&&Regex.IsMatch(line,"^sha256:[a-f0-9]{64}$")?line:null;}
 // Build date of an FFmpeg package: 20261222, 22.12.26 or 2026-12-22.
  static DateTime BuiltDate(string s){
  var m=Regex.Match(s,@"(\d{4})-?(\d\d)-?(\d\d)$");if(m.Success)return new DateTime(int.Parse(m.Groups[1].Value),int.Parse(m.Groups[2].Value),int.Parse(m.Groups[3].Value));
@@ -108,10 +105,7 @@ class Fetch{
  var now=current.Split(new[]{"  /  "},StringSplitOptions.None);if(now.Length>1&&now[1]!=channel)return true;
  if(i==1)return BuiltDate(found)>BuiltDate(now[0]).AddDays(1);
  return found.TrimStart('v')!=now[0].TrimStart('v');}
- public static string Label(int i,string channel,string found){
- if(i==0&&!Regex.IsMatch(found,@"^\d"))return "в Releases";
- if(i==1){var d=BuiltDate(found);return "от "+d.ToString("dd.MM.yyyy");}
- return i==2&&channel!="stable"?"сборка "+channel:found.TrimStart('v');}
+ public static string Label(int i,string channel,string found){return i==1?"от "+BuiltDate(found).ToString("dd.MM.yyyy"):found.TrimStart('v');}
  static void Retire(string folder){
  if(folder==Built||Path.GetDirectoryName(folder)!=Root||!Regex.IsMatch(Path.GetFileName(folder),"^[0-9a-f]{32}$"))return;
  try{if((File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0)return;
@@ -128,38 +122,51 @@ class Fetch{
  public static string Hash(string path){using(var h=SHA256.Create())using(var f=File.OpenRead(path))return "sha256:"+BitConverter.ToString(h.ComputeHash(f)).Replace("-","").ToLowerInvariant();}
  public static Asset Pick(Release r,int i,string c){
  if(i==1&&c=="release")return r.assets.Where(a=>Regex.IsMatch(a.name,@"^ffmpeg-n\d+(\.\d+)+-latest-win64-gpl(-[\d.]+)?\.zip$")).OrderByDescending(a=>new Version(a.name.Split('-')[1].Substring(1))).First();
- return r.assets.Single(a=>a.name==(i==0?"yt-dlp.exe":i==1?"ffmpeg-master-latest-win64-gpl.zip":"deno-x86_64-pc-windows-msvc.zip"));}
- public static string ProcessUpdate(int i,string c,bool apply,Action<string> progress){
-  try{
-   var result=UpdateCore(i,c,apply,progress);
-   Log(i,c,apply?"Установлено "+result:"Проверка завершена");return result;
+ return r.assets.Single(a=>a.name==(i==0?"yt-dlp.exe":i==1?"ffmpeg-master-latest-win64-gpl.zip":DenoFile));}
+ static T Logged<T>(int i,string c,Func<T> work,Func<T,string> done){
+  try{var result=work();Log(i,c,done(result));return result;
   }catch(WebException e){var msg=Explain(e,false);Log(i,c,msg);throw new Exception(msg);}
   catch(Exception e){Log(i,c,e.Message.Contains("SHA-256")?"Ошибка SHA-256":e.Message.StartsWith("HTTP ")?e.Message:e.GetType().Name+" • операция не завершена");throw;}
  }
- static string UpdateCore(int i,string c,bool apply,Action<string> progress){
+ public static string Install(int i,string c,Action<string> progress){return Logged(i,c,()=>UpdateCore(i,c,progress),r=>"Установлено "+r);}
+ // Returns null when the installed build is current, otherwise a label for the available one.
+ public static string Check(int i,string c){return Logged(i,c,()=>CheckCore(i,c),r=>r==null?"Установлена последняя версия":"Доступна "+r);}
+ static string CheckCore(int i,string c){
+  if(!Channels[i].Contains(c))throw new Exception("Неизвестный канал");
+  if(i==2&&c!="stable"){Exec(Path.Combine(Built,"deno.exe"),"upgrade --dry-run "+c,90000);return "сборка "+c;}
+  ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
+  using(var web=new WebClient()){
+   web.Headers["User-Agent"]=Agent;string repo=Repo(i,c),mine=Digest(i);
+   var asset=Pick(Lookup(web,repo,i,c),i,c);
+   if(mine==asset.digest)return null;
+   // The API only adds a readable version. Without it the update is still available.
+   string found=null;
+   try{var release=Api(web,repo,i,c);found=i==1?(c=="master"?"master":Pick(release,i,c).name.Split('-')[1])+" · "+Pick(release,i,c).updated_at.Substring(0,10):release.tag_name;}catch(Exception){}
+   if(found==null)return "новая сборка";
+   return mine==null&&!Newer(i,Current(i),c,found)?null:Label(i,c,found);
+  }
+ }
+ static string UpdateCore(int i,string c,Action<string> progress){
  if(!Channels[i].Contains(c))throw new Exception("Неизвестный канал");
  ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
  string id=Guid.NewGuid().ToString("N"),dir=Path.Combine(Root,id),exe=Path.Combine(dir,Files[i]);
- bool committed=false;
+ bool committed=false;string digest=null;
  try{
- if(apply)Directory.CreateDirectory(dir);
+ Directory.CreateDirectory(dir);
  if(i==2&&c!="stable"){
  var baseDeno=Path.Combine(Built,"deno.exe");
- if(!apply)return Exec(baseDeno,"upgrade --dry-run "+c,90000).Replace("\r"," ").Replace("\n"," ");
  progress("Deno • загрузка через deno upgrade");Exec(baseDeno,"upgrade --force --no-delta --output \""+exe+"\" "+c,300000);
  }else using(var web=new WebClient()){
- web.Headers["User-Agent"]="DownloadVideoManager/1.4";
- string repo=i==0?"yt-dlp/yt-dlp"+(c=="stable"?"":"-"+c+"-builds"):i==1?(c=="master"?"yt-dlp/FFmpeg-Builds":"FFmpeg-Builds/FFmpeg-Builds"):"denoland/deno";
- var release=Lookup(web,repo,i,c,apply,progress);
+ web.Headers["User-Agent"]=Agent;
+ string repo=Repo(i,c);var release=Lookup(web,repo,i,c);
  var a=Pick(release,i,c);
- if(!(i==0&&a.browser_download_url=="https://github.com/"+repo+"/releases/latest/download/yt-dlp.exe")&&!a.browser_download_url.StartsWith("https://github.com/"+repo+"/releases/download/",StringComparison.OrdinalIgnoreCase)||!Regex.IsMatch(a.digest??"","^sha256:[a-f0-9]{64}$"))throw new Exception("Нет подтверждённого источника или SHA-256.");
- if(!apply)return i==1?(c=="master"?"master":a.name.Split('-')[1])+" · "+a.updated_at.Substring(0,10):release.tag_name;
- string file=i==0?exe:Path.Combine(dir,"archive.zip");progress("Загрузка • "+a.name);Download(web,release,a,file,c,progress);
+ if(a.browser_download_url!=Base(repo,i)+a.name&&!a.browser_download_url.StartsWith("https://github.com/"+repo+"/releases/download/",StringComparison.OrdinalIgnoreCase)||!Regex.IsMatch(a.digest??"","^sha256:[a-f0-9]{64}$"))throw new Exception("Нет подтверждённого источника или SHA-256.");
+ string file=i==0?exe:Path.Combine(dir,"archive.zip");progress("Загрузка • "+a.name);web.DownloadFile(a.browser_download_url,file);digest=a.digest;
  progress("Проверка SHA-256 и распаковка…");if(Hash(file)!=a.digest){cache.Remove(repo+"/"+c);throw new Exception("Ошибка SHA-256. Обновление отклонено, кеш очищен.");}
  if(i!=0){using(var zip=ZipFile.OpenRead(file))foreach(var n in i==1?new[]{"ffmpeg.exe","ffprobe.exe"}:new[]{"deno.exe"})zip.Entries.Single(e=>e.Name==n).ExtractToFile(Path.Combine(dir,n));File.Delete(file);}
  }
  var version=VersionOf(exe,i);if(i==1&&VersionOf(Path.Combine(dir,"ffprobe.exe"),1)!=version)throw new Exception("Разные версии FFmpeg и FFprobe");
- File.WriteAllText(Path.Combine(dir,"version.txt"),version+"  /  "+c);
+ File.WriteAllText(Path.Combine(dir,"version.txt"),version+"  /  "+c+(digest==null?"":Environment.NewLine+digest));
  var old=Active(i);string pointer=Path.Combine(Root,i+".active"),tmp=Path.Combine(Root,id+".tmp");File.WriteAllText(tmp,id);if(File.Exists(pointer))File.Replace(tmp,pointer,null);else File.Move(tmp,pointer);committed=true;Retire(old);return version;
  }finally{if(!committed&&Directory.Exists(dir))Directory.Delete(dir,true);}
  }
@@ -268,7 +275,7 @@ partial class Downloader{
  try{
  if(i==0){tell("Загрузка установщика и проверка SHA-256…");var path=await Task.Run(()=>GetInstaller(appFound));
  if(Process.Start(new ProcessStartInfo(path){UseShellExecute=true})==null)throw new Exception("Не удалось запустить установщик.");busy=false;Close();return;}
- string c=cfg.Channel[k];await Task.Run(()=>Fetch.ProcessUpdate(k,c,true,tell));x.State="done";tell("Установлено • "+names[i]);
+ string c=cfg.Channel[k];await Task.Run(()=>Fetch.Install(k,c,tell));x.State="done";tell("Установлено • "+names[i]);
  }catch(Exception ex){fail(x,ex);}
  finally{busy=installing=false;sync();}
  Run();};
@@ -279,7 +286,7 @@ partial class Downloader{
  try{for(int n=0;n<4;n++){int i=n;var x=parts[i];tell("Проверка • "+names[i]);
  try{
  if(i==0){var v=await Task.Run(()=>CheckApp());bool newer=v>installedApp;appFound=newer?v:null;x.Found=ShortVersion(v);x.State=newer?"new":"same";}
- else{string c=cfg.Channel[i-1];string result=await Task.Run(()=>Fetch.ProcessUpdate(i-1,c,false,tell));x.Found=Fetch.Label(i-1,c,result);x.State=Fetch.Newer(i-1,Fetch.Current(i-1),c,result)?"new":"same";}
+ else{string c=cfg.Channel[i-1];x.Found=await Task.Run(()=>Fetch.Check(i-1,c));x.State=x.Found==null?"same":"new";}
  if(x.State=="new")found++;
  }catch(Exception ex){errors++;fail(x,ex);}sync();}}
  finally{busy=false;if(errors==0)tell(found>0?"Найдены обновления":"Установлены последние версии");sync();}};

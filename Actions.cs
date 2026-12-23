@@ -12,7 +12,7 @@ partial class Downloader{
  Shell Dialog(string title,StackPanel p){var w=new Shell{Title=title,Width=564,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner,Owner=demo?null:this,ResizeMode=ResizeMode.NoResize,Content=Space(p,26,22,26,26)};p.Children.Add(Space(T(title,21,null,true),0,0,0,18));return w;}
  void SetDestination(string path){
   var previous=cfg.Dir;bool confirmed=cfg.FolderConfirmed;
-  cfg.Dir=Paths.Writable(path);cfg.FolderConfirmed=true;target=null;
+  cfg.Dir=Paths.Writable(path);cfg.FolderConfirmed=true;
   try{Persist();}catch{cfg.Dir=previous;cfg.FolderConfirmed=confirmed;throw;}
   Draw();
  }
@@ -33,7 +33,7 @@ partial class Downloader{
  var urls=links.Text.Split('\n').Select(x=>x.Trim()).Where(x=>x!="").Distinct().ToList();
  if(urls.Count==0||urls.Any(x=>!Valid(x))){Say(urls.Count==0?"Вставьте ссылку на видео.":"Проверьте ссылки HTTP или HTTPS: по одной в строке.");links.Focus();return;}
  if(!demo&&!Ready()){Prefs();return;}
- var folder=Paths.Writable(target??cfg.Dir);
+ var folder=Paths.Writable(cfg.Dir);
  foreach(var x in urls)cfg.Jobs.Add(new Job{Url=x,Dir=folder,Quality=qualityOrder[quality.SelectedIndex],State=5});
  filter=0;search.Clear();links.Clear();Run();}
  static bool Valid(string x){Uri u;return !Regex.IsMatch(x,"[\"\\s\\\\]")&&Uri.TryCreate(x,UriKind.Absolute,out u)&&(u.Scheme=="http"||u.Scheme=="https")&&u.Host!="";}
