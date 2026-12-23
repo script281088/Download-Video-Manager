@@ -23,12 +23,13 @@ public class Job{
  [ScriptIgnore]public Image Image;
 }
 public class Config{
- public string Dir=Directory.Exists(@"F:\")?@"F:\Download Video":Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Videos","Download Video");
+ public string Dir=Paths.Videos;
+ public bool FolderConfirmed;
  public string[] Channel={"stable","master","stable"}; public string Tools=Fetch.Built;
  public List<Job> Jobs=new List<Job>();
 }
 partial class Downloader:Shell{
- static string store=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DownloadVideo");
+ static string store=Paths.Profile;
  static string settings=Path.Combine(store,"queue.json");
  static JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=32000000};
  Config cfg=new Config();int filter;bool closing,demo,busy;
@@ -41,7 +42,8 @@ partial class Downloader:Shell{
  TextBox search=new TextBox{Width=166,Height=34,VerticalContentAlignment=VerticalAlignment.Center,BorderThickness=new Thickness(0),ToolTip="Поиск по названию или ссылке"};
  Button pause,play,clear;
  bool Ready(){return File.Exists(Path.Combine(Component(0),"yt-dlp.exe"));}
- void Save(){if(demo)return;try{Directory.CreateDirectory(store);File.WriteAllText(settings+".new",json.Serialize(cfg));if(File.Exists(settings))File.Replace(settings+".new",settings,null);else File.Move(settings+".new",settings);}catch(Exception e){foot.Text="Ошибка сохранения • "+e.Message;}}
+ void Save(){if(demo||!cfg.FolderConfirmed)return;try{Persist();}catch(Exception e){foot.Text="Ошибка сохранения • "+e.Message;}}
+ void Persist(){Directory.CreateDirectory(store);File.WriteAllText(settings+".new",json.Serialize(cfg));if(File.Exists(settings))File.Replace(settings+".new",settings,null);else File.Move(settings+".new",settings);}
  static void OpenDir(string dir){Directory.CreateDirectory(dir);Process.Start("explorer.exe",Q(dir));}
  Downloader(bool preview){
  demo=preview;Width=1260;Height=740;MinWidth=1040;MinHeight=570;
@@ -64,6 +66,7 @@ partial class Downloader:Shell{
  rows.VerticalAlignment=VerticalAlignment.Top;Put(body,new ScrollViewer{Content=rows,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
  Content=root;search.TextChanged+=(o,e)=>Draw();
  PreviewKeyDown+=(o,e)=>{if(Keyboard.Modifiers==ModifierKeys.Control&&e.Key==Key.F){search.Focus();search.SelectAll();e.Handled=true;}if(e.Key==Key.Escape&&search.IsFocused){search.Clear();e.Handled=true;}if(Keyboard.Modifiers==ModifierKeys.Control&&e.Key==Key.V&&!search.IsFocused){Add();e.Handled=true;}};
+ if(!demo&&!cfg.FolderConfirmed)ContentRendered+=(o,e)=>{if(!cfg.FolderConfirmed&&!FirstRun())Close();};
  Closing+=(o,e)=>{if(busy){e.Cancel=true;return;}closing=true;foreach(var j in cfg.Jobs.Where(j=>j.State==1||j.State==5))Stop(j);Save();};
  Draw();}
  static Grid Columns(params UIElement[] cells){

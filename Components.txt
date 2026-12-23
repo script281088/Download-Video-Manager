@@ -1,4 +1,4 @@
-﻿Download Video Manager 1.0 • Windows x64
+﻿Download Video Manager 1.1 • Windows x64
 Пакеты установщика от 23.12.2026
 yt-dlp 2026.12.12 stable
 https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12

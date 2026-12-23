@@ -7,10 +7,24 @@ using System.Windows.Media.Imaging;
 using System.Windows.Markup;
 using System.Diagnostics;
 using System.Reflection;
-[assembly:AssemblyVersion("1.0.0.0")]
+[assembly:AssemblyVersion("1.1.0.0")]
 [assembly:AssemblyProduct("Download Video Manager")]
+static class Paths {
+ public static readonly string Base=AppDomain.CurrentDomain.BaseDirectory;
+ public static readonly bool Portable=File.Exists(Path.Combine(Base,"portable.flag"));
+ public static readonly string Installed=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DownloadVideoManager");
+ public static readonly string Profile=Portable?Path.Combine(Base,"Data"):Installed;
+ public static readonly string Videos=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Video","DownloadVideoManager");
+ public static string Writable(string value){
+  string path=Environment.ExpandEnvironmentVariables(value.Trim());
+  if(!System.Text.RegularExpressions.Regex.IsMatch(path,@"^(?:[A-Za-z]:[\\/]|\\\\[^\\]+\\[^\\]+)"))throw new Exception("Укажите полный путь к папке.");
+  var dir=Directory.CreateDirectory(path).FullName;
+  using(new FileStream(Path.Combine(dir,Guid.NewGuid().ToString("N")+".tmp"),FileMode.CreateNew,FileAccess.Write,FileShare.None,1,FileOptions.DeleteOnClose)){}
+  return dir;
+ }
+}
 partial class Shell:Window {
- protected static string Home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","DownloadVideo");
+
  protected static string Blue="#235DD8", Ink="#192535", Muted="#576779", Line="#E0E6ED";
  protected static SolidColorBrush B(string s){return Paint(s);}
  protected static TextBlock T(string s,double size=14,string color=null,bool bold=false){

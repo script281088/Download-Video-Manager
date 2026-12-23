@@ -21,10 +21,10 @@ partial class Shell {
  SolidColorBrush brush;
  if(!cache.TryGetValue(key,out brush))cache.Add(key,brush=new SolidColorBrush(ParseColor(key)));
  return brush;}
- static string themeFile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DownloadVideo","appearance.txt");
+ static string themeFile=Path.Combine(Paths.Profile,"appearance.txt");
  static int LoadTheme(){try{int n;if(int.TryParse(File.ReadAllText(themeFile),out n)&&n>=0&&n<=2)return n;}catch{}return 0;}
  static bool SystemDark(){try{return (int)Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1)==0;}catch{return false;}}
- static int mode=LoadTheme();
+ protected static int mode=LoadTheme();
  protected static bool Dark=mode==2||(mode==0&&SystemDark());
  static readonly List<WeakReference> windows=new List<WeakReference>();
  [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h,int id,ref int value,int size);

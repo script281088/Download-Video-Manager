@@ -10,6 +10,13 @@ partial class Downloader {
  try{
  var app=new Application();var w=new Downloader(true);var dir=Path.GetFullPath("work");
  w.cfg.Tools=dir;w.cfg.Dir=dir;w.cfg.Jobs.Add(new Job{Dir=dir,Url="https://example.org/error",State=5});w.cfg.Jobs.Add(new Job{Dir=dir,Url="https://example.org/?video=A&v=2",State=5});
+ if(new Config().Dir!=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Video","DownloadVideoManager"))throw new Exception("Default video path");
+ store=Path.Combine(dir,"profile");settings=Path.Combine(store,"queue.json");
+ w.SetDestination(dir);var next=Path.Combine(dir,"video 2");w.SetDestination(next);
+ var saved=json.Deserialize<Config>(File.ReadAllText(settings));
+ if(!saved.FolderConfirmed||saved.Dir!=next||saved.Jobs.Any(j=>j.Dir!=dir))throw new Exception("Destination persistence");
+ try{w.SetDestination("relative");throw new Exception("Relative path accepted");}
+ catch(Exception ex){if(ex.Message=="Relative path accepted"||w.cfg.Dir!=next)throw;}
  var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(150)};int tries=0;
  timer.Tick+=(o,e)=>{var a=w.cfg.Jobs[0];var b=w.cfg.Jobs[1];if(++tries>60||b.State==3||b.State==4){
  timer.Stop();File.WriteAllText("test.log",a.State+" "+a.Error+" "+b.State+" "+b.Error+" "+b.Title+" "+b.Percent+" "+b.Info);

@@ -18,7 +18,7 @@ class Fetch{
  public static string[] Names={"yt-dlp","FFmpeg + FFprobe","Deno"};
  public static string[] Files={"yt-dlp.exe","ffmpeg.exe","deno.exe"};
  public static string[] Versions={"2026.12.12","N-130574 · 22.12.26","2.9.10"};
- public static string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DownloadVideo","components");
+ public static string Root=Path.Combine(Paths.Profile,"components");
  public static string Built=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"bin");
  public static string Active(int i){
  var p=Path.Combine(Root,i+".active");if(File.Exists(p)){var id=File.ReadAllText(p);if(Regex.IsMatch(id,"^[0-9a-f]{32}$")){var dir=Path.Combine(Root,id);if(File.Exists(Path.Combine(dir,Files[i]))&&(i!=1||File.Exists(Path.Combine(dir,"ffprobe.exe"))))return dir;}}return Built;}
@@ -52,7 +52,7 @@ class Fetch{
  if(!apply)return Exec(baseDeno,"upgrade --dry-run "+c,90000).Replace("\r"," ").Replace("\n"," ");
  progress("Deno • загрузка через deno upgrade");Exec(baseDeno,"upgrade --force --no-delta --output \""+exe+"\" "+c,300000);
  }else using(var web=new WebClient()){
- web.Headers["User-Agent"]="DownloadVideoManager/1.0";
+ web.Headers["User-Agent"]="DownloadVideoManager/1.1";
  string repo=i==0?"yt-dlp/yt-dlp"+(c=="stable"?"":"-"+c+"-builds"):i==1?(c=="master"?"yt-dlp/FFmpeg-Builds":"FFmpeg-Builds/FFmpeg-Builds"):"denoland/deno";
  var j=new JavaScriptSerializer{MaxJsonLength=32000000};
  var release=j.Deserialize<Release>(web.DownloadString("https://api.github.com/repos/"+repo+"/releases/"+(i==1?"tags/latest":"latest")));
@@ -73,7 +73,7 @@ partial class Downloader{
  string Component(int i){return demo?cfg.Tools:Fetch.Active(i);}
  void Prefs(){
  var p=Stack(false);var w=Dialog("Настройки",p);w.Width=700;p.Children.Add(Space(ThemePicker(demo),0,0,0,18));
- var dir=PathField(p,"Папка для скачанных видео",cfg.Dir);
+ var dir=PathField(p,"Папка для новых загрузок • существующие задания сохранят свои пути",cfg.Dir);
  p.Children.Add(Space(T("Обновление компонентов",18,null,true),0,4,0,10));
  var msg=T("Выберите канал и нажмите «Проверить». Обновления действуют для текущего пользователя.",13,Muted);msg.TextWrapping=TextWrapping.Wrap;msg.MaxHeight=62;
  var choices=new ComboBox[3];var current=new TextBlock[3];var latest=new TextBlock[3];
@@ -99,7 +99,7 @@ partial class Downloader{
  p.Children.Add(table);p.Children.Add(Space(msg,0,4,0,13));check=Btn("Проверить",()=>{},"\uE72C");
  check.Click+=async(o,e)=>{lockUi(true);try{for(int n=0;n<3;n++)await run(n,false);msg.Text=latest.Any(x=>x.Text=="Ошибка")?"Не все версии получены. Наведите мышь на «Ошибка» для подробностей.":"Проверка завершена. Для установки нажмите «Обновить» в нужной строке.";}finally{lockUi(false);}};
  w.Closing+=(o,e)=>e.Cancel=busy;
- p.Children.Add(Stack(true,check,Btn("Сохранить",()=>{if(busy)return;if(!Path.IsPathRooted(dir.Text))throw new Exception("Укажите полный путь.");cfg.Dir=Directory.CreateDirectory(dir.Text).FullName;for(int n=0;n<3;n++)cfg.Channel[n]=(string)choices[n].SelectedItem;Refresh();w.Close();},"",true),Btn("Закрыть",w.Close)));
+ p.Children.Add(Stack(true,check,Btn("Сохранить",()=>{if(busy)return;for(int n=0;n<3;n++)cfg.Channel[n]=(string)choices[n].SelectedItem;SetDestination(dir.Text);w.Close();},"",true),Btn("Закрыть",w.Close)));
  if(demo){var outer=new Grid();w.Content=null;outer.Children.Add(p);w.Content=outer;w.SizeToContent=SizeToContent.Manual;w.Height=702;w.Render(Dark?"updates-dark.png":"updates.png");return;}
  w.MaxHeight=SystemParameters.WorkArea.Height;var content=(FrameworkElement)w.Content;w.Content=null;w.Content=new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};w.ShowDialog();}
 }
