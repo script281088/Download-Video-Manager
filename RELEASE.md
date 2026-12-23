@@ -26,3 +26,9 @@ Get-FileHash .\DownloadVideo-Setup-x64.exe -Algorithm SHA256
 ```
 
 Проверены распаковка и контрольные суммы компонентов, переключение тем, переход очереди от ошибки к следующей задаче и загрузка локального тестового MP4 с кириллицей в пути. Полная установка с UAC, обновление через интернет и загрузка с внешних сайтов в этой сборке не проверялись.
+
+## Лицензии версии 1.0
+
+[MIT для Download Video Manager](https://github.com/script281088/download-video-manager/blob/main/LICENSE) · [Условия сторонних компонентов](https://github.com/script281088/download-video-manager/blob/main/THIRD_PARTY_NOTICES.md) · [Исходники и инструкции](https://github.com/script281088/download-video-manager/blob/main/SOURCE_CODE.md)
+
+Для исходной сборки v1.0 пакет уведомлений предоставляется отдельно. Контрольная сумма выше относится к исходному установщику. Сборки из обновлённой ветки main включают документы в папку установки.

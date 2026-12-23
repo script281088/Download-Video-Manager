@@ -15,6 +15,7 @@ class Setup:Shell{
  const string product="Download Video Manager",key=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\DownloadVideoManager";
  static readonly string self=Assembly.GetExecutingAssembly().Location;
  static readonly string[] files={"DownloadVideo.exe","Uninstall.exe",@"bin\yt-dlp.exe",@"bin\ffmpeg.exe",@"bin\ffprobe.exe",@"bin\deno.exe",@"bin\FFmpeg-LICENSE.txt","Components.txt"};
+ static readonly string[] notices={"LICENSE","THIRD_PARTY_NOTICES.md","SOURCE_CODE.md","BUILD.md",@"licenses\GPL-3.0.txt",@"licenses\Deno-MIT.txt",@"licenses\yt-dlp-THIRD_PARTY_LICENSES.txt",@"licenses\FFmpeg-buildconf.txt"};
  static readonly string[] hashes={"4ECF269CF8D492DF9A1E5C8B52658A2B531BB18CB7739045229707FA3D8C76B6","E596FC8C1B35D163671D1CEF7173FCCF847E5A2A1BB9FEABDA1C7986B637AF4D","54E3C7049356B6655D656CD500DEE93DB26D1AA6E31D0FA0A67595D4188150F4","428008EA031E5DE664A50D321E1F628BDE45D6D40D333E861868B1AF412340B2"};
  static string Registered(){using(var k=Registry.LocalMachine.OpenSubKey(key))return k==null?null:k.GetValue("InstallLocation") as string;}
  static string Validate(string value){
@@ -29,6 +30,8 @@ class Setup:Shell{
  if(Directory.Exists(dir)&&Directory.EnumerateFileSystemEntries(dir).Any())throw new Exception("Выберите пустую папку. Для переустановки сначала удалите предыдущую версию.");
  Directory.CreateDirectory(dir);Directory.CreateDirectory(Path.Combine(dir,"bin"));
  try{
+ Directory.CreateDirectory(Path.Combine(dir,"licenses"));
+ foreach(string n in notices)Write(Resource(Path.GetFileName(n)),Path.Combine(dir,n));
  Write(Resource("payload"),Path.Combine(dir,files[0]));Write(Resource("remove"),Path.Combine(dir,files[1]));Write(Resource("yt"),Path.Combine(dir,files[2]));Write(Resource("notes"),Path.Combine(dir,files[7]));
  using(var zip=new ZipArchive(Resource("ff"),ZipArchiveMode.Read)){
  foreach(int i in new[]{3,4,6}){var n=i==6?"LICENSE.txt":Path.GetFileName(files[i]);Write(zip.Entries.Single(e=>e.Name==n).Open(),Path.Combine(dir,files[i]));}}
@@ -37,8 +40,9 @@ class Setup:Shell{
  }catch{Clean(dir);throw;}}
  static void Clean(string dir){
  var sub=Path.Combine(dir,"bin");if(Directory.Exists(sub))Validate(sub);
- foreach(string f in files)File.Delete(Path.Combine(dir,f));
- foreach(string p in new[]{sub,dir})if(Directory.Exists(p)&&!Directory.EnumerateFileSystemEntries(p).Any())Directory.Delete(p);}
+ var legal=Path.Combine(dir,"licenses");if(Directory.Exists(legal))Validate(legal);
+ foreach(string f in files.Concat(notices))File.Delete(Path.Combine(dir,f));
+ foreach(string p in new[]{legal,sub,dir})if(Directory.Exists(p)&&!Directory.EnumerateFileSystemEntries(p).Any())Directory.Delete(p);}
  static void Links(string dir,bool desktop,bool remove){
  dynamic sh=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
  foreach(var where in new[]{Environment.SpecialFolder.CommonPrograms,Environment.SpecialFolder.CommonDesktopDirectory}){
@@ -97,3 +101,4 @@ class Setup:Shell{
  w.ShowDialog();return 0;
  }catch(Exception e){if(test)File.WriteAllText("failure.log",e.ToString());else MessageBox.Show(e.Message,product);return 1;}}
 }
+
