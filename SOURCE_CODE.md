@@ -4,7 +4,7 @@
 
 ## Download Video Manager
 
-- [Исходники v1.1 (ZIP)](https://github.com/script281088/download-video-manager/archive/refs/tags/v1.1.zip) · [Сборка и тестирование](BUILD.md) · [MIT](LICENSE).
+- [Исходники v1.1 (ZIP)](https://github.com/script281088/Download-Video-Manager/archive/refs/tags/v1.1.zip) · [Сборка и тестирование](BUILD.md) · [MIT](LICENSE).
 - Для сборки интерфейса и упаковки готовых утилит используйте Windows x64, .NET Framework 4.8 и PowerShell. Поместите оригинальный проверенный установщик в корень рабочей копии. Выполните `.\ExtractPackages.ps1`, затем `.\Build.ps1`.
 - Извлечение пакетов возвращает готовые утилиты. Для сборки самих утилит из исходного кода используйте материалы ниже.
 
@@ -49,4 +49,4 @@ python -m bundle.pyinstaller
 | ffprobe.exe | `54E3C7049356B6655D656CD500DEE93DB26D1AA6E31D0FA0A67595D4188150F4` |
 | deno.exe | `428008EA031E5DE664A50D321E1F628BDE45D6D40D333E861868B1AF412340B2` |
 
-[Условия распространения](THIRD_PARTY_NOTICES.md) · [Сообщить об отсутствующем исходнике](https://github.com/script281088/download-video-manager/issues/new)
+[Условия распространения](THIRD_PARTY_NOTICES.md) · [Сообщить об отсутствующем исходнике](https://github.com/script281088/Download-Video-Manager/issues/new)
