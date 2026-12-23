@@ -1,19 +1,23 @@
-﻿# Download Video Manager v1.2
+﻿# Download Video Manager v1.3
 
 ### Русский
 
-- **Обновление.** Закройте приложение, распакуйте DVM-1.2-x64.zip и запустите DownloadVideo-Setup-x64.exe. Выберите «Установка» и текущую папку. Мастер проверит комплект и заменит файлы программы, сохранив видео и очередь v1.1.
-- **Тема.** В мастере и настройках «Как в Windows» переименовано в «Как в системе».
-- **Справка.** Нажмите «?» рядом с yt-dlp, FFmpeg, FFprobe или Deno, чтобы открыть описание компонента.
+- **Обновление yt-dlp.** При отказе GitHub API доступен резервный путь через GitHub Releases. Для сетевых сбоев добавлен запуск штатного обновления на временной копии. Перед активацией проверяется SHA-256.
+- **Ошибки HTTP.** Программа различает запрет доступа и лимит запросов. При наличии данных сервера показывается местное время повтора.
+- **Кеш.** Ответы GitHub API сохраняются в памяти на 10 минут отдельно для каждого канала.
+- **Журнал.** В настройках появилась кнопка «Журнал» для просмотра updates.log.
 
 ### English
 
-- **Upgrade.** Close the app, extract DVM-1.2-x64.zip and run DownloadVideo-Setup-x64.exe. Select «Установка» and keep the existing folder. Setup verifies the package and replaces application files while preserving videos and the v1.1 queue.
-- **Theme.** The system theme is now labelled «Как в системе» in setup and settings.
-- **Help.** Click «?» next to yt-dlp, FFmpeg, FFprobe or Deno to see what each component does.
+- **yt-dlp updates.** GitHub Releases provides a fallback when the API fails. Network errors can trigger the native updater on a temporary copy. SHA-256 is checked before activation.
+- **HTTP errors.** Access denials and rate limits are reported separately. Retry times appear in local time when provided by the server.
+- **Cache.** GitHub API results are cached in memory per channel for 10 minutes.
+- **Update log.** Settings now includes a «Журнал» button that opens updates.log.
 
-## SHA-256 · DownloadVideo-Setup-x64.exe
+<details>
+<summary>SHA-256 · DownloadVideo-Setup-x64.exe</summary>
 
-6C3E0D6D8344C63EADFD58C58EDF523D8A760E06AEBA4C4030CC17E102431226
+4D9012FB135572EAC4F4868683749ACAFD9F75CB0C9D75F83E64C086C4C9F680
 
 [MIT](LICENSE) · [Компоненты](THIRD_PARTY_NOTICES.md) · [Исходники](SOURCE_CODE.md)
+</details>

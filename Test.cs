@@ -8,6 +8,11 @@ partial class Downloader {
  class Verify{
  [STAThread] public static int Main(){
  try{
+ var headers=new System.Net.WebHeaderCollection();
+ if(!Fetch.Describe(403,headers,true,"").Contains("Доступ запрещён"))throw new Exception("403");
+ headers["X-RateLimit-Remaining"]="0";headers["X-RateLimit-Reset"]="2000000000";
+ if(!Fetch.Describe(403,headers,true,"").Contains("2033"))throw new Exception("Rate reset");
+ if(Fetch.Checksum(new string('f',64)+"  yt-dlp_x86.exe\n"+new string('a',64)+" *yt-dlp.exe\r\n")!="sha256:"+new string('a',64))throw new Exception("Checksum");
  var app=new Application();var w=new Downloader(true);var dir=Path.GetFullPath("work");
  w.cfg.Tools=dir;w.cfg.Dir=dir;w.cfg.Jobs.Add(new Job{Dir=dir,Url="https://example.org/error",State=5});w.cfg.Jobs.Add(new Job{Dir=dir,Url="https://example.org/?video=A&v=2",State=5});
  if(new Config().Dir!=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Video","DownloadVideoManager"))throw new Exception("Default video path");

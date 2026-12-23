@@ -1,10 +1,10 @@
-﻿# Исходный код Download Video Manager 1.2 и поставляемых утилит
+﻿# Исходный код Download Video Manager 1.3 и поставляемых утилит
 
 Здесь перечислены версии из исходного установщика Windows x64. Обновления из настроек могут заменить их другими сборками. Контрольные суммы внизу относятся к извлечённым EXE.
 
 ## Download Video Manager
 
-- [Исходники v1.2 (ZIP)](https://github.com/script281088/Download-Video-Manager/archive/refs/tags/v1.2.zip) · [Сборка и тестирование](BUILD.md) · [MIT](LICENSE).
+- [Исходники v1.3 (ZIP)](https://github.com/script281088/Download-Video-Manager/archive/refs/tags/v1.3.zip) · [Сборка и тестирование](BUILD.md) · [MIT](LICENSE).
 - Для сборки интерфейса и упаковки готовых утилит используйте Windows x64, .NET Framework 4.8 и PowerShell. Поместите оригинальный проверенный установщик в корень рабочей копии. Выполните `.\ExtractPackages.ps1`, затем `.\Build.ps1`.
 - Извлечение пакетов возвращает готовые утилиты. Для сборки самих утилит из исходного кода используйте материалы ниже.
 

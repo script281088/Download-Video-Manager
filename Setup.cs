@@ -92,7 +92,7 @@ class Setup:Shell{
   Upgrade(dir);
  }else Deploy(dir);
  try{using(var k=Registry.LocalMachine.CreateSubKey(key)){
- k.SetValue("DisplayName",product);k.SetValue("DisplayVersion","1.2");k.SetValue("InstallLocation",dir);k.SetValue("DisplayIcon",Path.Combine(dir,files[0]));k.SetValue("UninstallString",Q(Path.Combine(dir,files[1]))+" /remove");k.SetValue("EstimatedSize",460500);}
+ k.SetValue("DisplayName",product);k.SetValue("DisplayVersion","1.3");k.SetValue("InstallLocation",dir);k.SetValue("DisplayIcon",Path.Combine(dir,files[0]));k.SetValue("UninstallString",Q(Path.Combine(dir,files[1]))+" /remove");k.SetValue("EstimatedSize",460500);}
  Links(dir,desktop,false);}catch{if(update)throw;try{Links(dir,true,true);}catch{}Registry.LocalMachine.DeleteSubKeyTree(key,false);Clean(dir);throw;}}
  static void Empty(string dir){
   if(Directory.Exists(dir)&&!Directory.EnumerateFileSystemEntries(dir).Any())Directory.Delete(dir);
@@ -116,7 +116,7 @@ class Setup:Shell{
    foreach(var f in new[]{"0.active","1.active","2.active"})File.Delete(Path.Combine(root,f));
    Empty(root);
   }
-  foreach(var f in new[]{"queue.json","queue.json.new","appearance.txt"})File.Delete(Path.Combine(dir,f));
+  foreach(var f in new[]{"queue.json","queue.json.new","appearance.txt","updates.log"})File.Delete(Path.Combine(dir,f));
   Empty(dir);
  }
  static string RegisteredTarget(){
@@ -160,7 +160,7 @@ class Setup:Shell{
  void Page(bool done){
  Title="Установка "+product;
  var badge=(FrameworkElement)(done?Confirm(56):Logo(56));
- var top=Box(Stack(true,badge,Space(Stack(false,T(done?(portable?"Портативная версия готова":"Установка завершена"):product,23,null,true),Space(T("Версия 1.2   •   Windows x64   •   Автономная установка",13,Muted),0,4)),16)),"#E3EDFF",0,26);
+ var top=Box(Stack(true,badge,Space(Stack(false,T(done?(portable?"Портативная версия готова":"Установка завершена"):product,23,null,true),Space(T("Версия 1.3   •   Windows x64   •   Автономная установка",13,Muted),0,4)),16)),"#E3EDFF",0,26);
  var p=Stack(false);p.VerticalAlignment=VerticalAlignment.Top;
  var bar=Stack(true);bar.HorizontalAlignment=HorizontalAlignment.Right;
  if(!done){
