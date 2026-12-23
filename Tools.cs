@@ -135,7 +135,7 @@ class Fetch{
  if(!apply)return Exec(baseDeno,"upgrade --dry-run "+c,90000).Replace("\r"," ").Replace("\n"," ");
  progress("Deno • загрузка через deno upgrade");Exec(baseDeno,"upgrade --force --no-delta --output \""+exe+"\" "+c,300000);
  }else using(var web=new WebClient()){
- web.Headers["User-Agent"]="DownloadVideoManager/1.3";
+ web.Headers["User-Agent"]="DownloadVideoManager/1.3.1";
  string repo=i==0?"yt-dlp/yt-dlp"+(c=="stable"?"":"-"+c+"-builds"):i==1?(c=="master"?"yt-dlp/FFmpeg-Builds":"FFmpeg-Builds/FFmpeg-Builds"):"denoland/deno";
  var release=Lookup(web,repo,i,c,apply,progress);
  var a=Pick(release,i,c);

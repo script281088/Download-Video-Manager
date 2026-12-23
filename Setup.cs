@@ -14,7 +14,7 @@ using Forms=System.Windows.Forms;
 class Setup:Shell{
  const string product="Download Video Manager",key=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\DownloadVideoManager";
  static readonly string self=Assembly.GetExecutingAssembly().Location;
- static readonly string[] files={"DownloadVideo.exe","Uninstall.exe",@"bin\yt-dlp.exe",@"bin\ffmpeg.exe",@"bin\ffprobe.exe",@"bin\deno.exe",@"bin\FFmpeg-LICENSE.txt","Components.txt"};
+ static readonly string[] files={"DownloadVideo.exe","Uninstall.exe",@"bin\yt-dlp.exe",@"bin\ffmpeg.exe",@"bin\ffprobe.exe",@"bin\deno.exe",@"bin\FFmpeg-LICENSE.txt","Components.txt","DownloadVideo.ico"};
  static readonly string[] notices={"LICENSE","THIRD_PARTY_NOTICES.md","SOURCE_CODE.md","BUILD.md",@"licenses\GPL-3.0.txt",@"licenses\Deno-MIT.txt",@"licenses\yt-dlp-THIRD_PARTY_LICENSES.txt",@"licenses\FFmpeg-buildconf.txt"};
  static readonly string[] hashes={"4ECF269CF8D492DF9A1E5C8B52658A2B531BB18CB7739045229707FA3D8C76B6","E596FC8C1B35D163671D1CEF7173FCCF847E5A2A1BB9FEABDA1C7986B637AF4D","54E3C7049356B6655D656CD500DEE93DB26D1AA6E31D0FA0A67595D4188150F4","428008EA031E5DE664A50D321E1F628BDE45D6D40D333E861868B1AF412340B2"};
  static string Registered(){using(var k=Registry.LocalMachine.OpenSubKey(key))return k==null?null:k.GetValue("InstallLocation") as string;}
@@ -32,7 +32,7 @@ class Setup:Shell{
  try{
  Directory.CreateDirectory(Path.Combine(dir,"licenses"));
  foreach(string n in notices)Write(Resource(Path.GetFileName(n)),Path.Combine(dir,n));
- Write(Resource("payload"),Path.Combine(dir,files[0]));if(!portable)Write(Resource("remove"),Path.Combine(dir,files[1]));Write(Resource("yt"),Path.Combine(dir,files[2]));Write(Resource("notes"),Path.Combine(dir,files[7]));
+ Write(Resource("icon"),Path.Combine(dir,files[8]));Write(Resource("payload"),Path.Combine(dir,files[0]));if(!portable)Write(Resource("remove"),Path.Combine(dir,files[1]));Write(Resource("yt"),Path.Combine(dir,files[2]));Write(Resource("notes"),Path.Combine(dir,files[7]));
  using(var zip=new ZipArchive(Resource("ff"),ZipArchiveMode.Read)){
  foreach(int i in new[]{3,4,6}){var n=i==6?"LICENSE.txt":Path.GetFileName(files[i]);Write(zip.Entries.Single(e=>e.Name==n).Open(),Path.Combine(dir,files[i]));}}
  using(var zip=new ZipArchive(Resource("deno"),ZipArchiveMode.Read))Write(zip.GetEntry("deno.exe").Open(),Path.Combine(dir,files[5]));
@@ -54,7 +54,7 @@ class Setup:Shell{
  if(where==Environment.SpecialFolder.CommonDesktopDirectory&&!desktop)continue;
  string p=Path.Combine(Environment.GetFolderPath(where),product+".lnk"),app=Path.Combine(dir,files[0]);
  dynamic l=sh.CreateShortcut(p);if(remove){if(File.Exists(p)&&l.TargetPath==app)File.Delete(p);}
- else{l.TargetPath=app;l.WorkingDirectory=dir;l.Save();}}}
+ else{l.TargetPath=app;l.IconLocation=Path.Combine(dir,files[8])+",0";l.WorkingDirectory=dir;l.Save();}}}
  static readonly string DefaultHome=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),product);
  static void Upgrade(string dir){
   foreach(var name in new[]{"bin","licenses"})Validate(Path.Combine(dir,name));
@@ -92,7 +92,7 @@ class Setup:Shell{
   Upgrade(dir);
  }else Deploy(dir);
  try{using(var k=Registry.LocalMachine.CreateSubKey(key)){
- k.SetValue("DisplayName",product);k.SetValue("DisplayVersion","1.3");k.SetValue("InstallLocation",dir);k.SetValue("DisplayIcon",Path.Combine(dir,files[0]));k.SetValue("UninstallString",Q(Path.Combine(dir,files[1]))+" /remove");k.SetValue("EstimatedSize",460500);}
+ k.SetValue("DisplayName",product);k.SetValue("DisplayVersion","1.3.1");k.SetValue("InstallLocation",dir);k.SetValue("DisplayIcon",Path.Combine(dir,files[8]));k.SetValue("UninstallString",Q(Path.Combine(dir,files[1]))+" /remove");k.SetValue("EstimatedSize",460500);}
  Links(dir,desktop,false);}catch{if(update)throw;try{Links(dir,true,true);}catch{}Registry.LocalMachine.DeleteSubKeyTree(key,false);Clean(dir);throw;}}
  static void Empty(string dir){
   if(Directory.Exists(dir)&&!Directory.EnumerateFileSystemEntries(dir).Any())Directory.Delete(dir);
@@ -160,7 +160,7 @@ class Setup:Shell{
  void Page(bool done){
  Title="Установка "+product;
  var badge=(FrameworkElement)(done?Confirm(56):Logo(56));
- var top=Box(Stack(true,badge,Space(Stack(false,T(done?(portable?"Портативная версия готова":"Установка завершена"):product,23,null,true),Space(T("Версия 1.3   •   Windows x64   •   Автономная установка",13,Muted),0,4)),16)),"#E3EDFF",0,26);
+ var top=Box(Stack(true,badge,Space(Stack(false,T(done?(portable?"Портативная версия готова":"Установка завершена"):product,23,null,true),Space(T("Версия 1.3.1   •   Windows x64   •   Автономная установка",13,Muted),0,4)),16)),"#E3EDFF",0,26);
  var p=Stack(false);p.VerticalAlignment=VerticalAlignment.Top;
  var bar=Stack(true);bar.HorizontalAlignment=HorizontalAlignment.Right;
  if(!done){

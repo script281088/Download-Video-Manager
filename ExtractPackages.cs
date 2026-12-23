@@ -7,14 +7,14 @@ class ExtractPackages
 {
     static int Main()
     {
-        const string expected = "4D9012FB135572EAC4F4868683749ACAFD9F75CB0C9D75F83E64C086C4C9F680";
+        const string expected = "64DA009BBF9A0CA7636E8B6AF04C127F3CEE451090B3D4B3CEB685C21B9A0CC5";
         var path = Path.GetFullPath("DownloadVideo-Setup-x64.exe");
         using (var file = File.OpenRead(path))
         using (var hash = SHA256.Create())
         {
             if (BitConverter.ToString(hash.ComputeHash(file)).Replace("-", "") != expected)
             {
-                Console.Error.WriteLine("Expected the original Windows x64 installer for release v1.3");
+                Console.Error.WriteLine("Expected the original Windows x64 installer for release v1.3.1");
                 return 1;
             }
             var assembly = Assembly.LoadFile(path);
