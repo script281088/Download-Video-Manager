@@ -5,22 +5,6 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Automation;
-class Dial:FrameworkElement {
- public static readonly DependencyProperty ValueProperty=DependencyProperty.Register("Value",typeof(double),typeof(Dial),new FrameworkPropertyMetadata(0d,FrameworkPropertyMetadataOptions.AffectsRender));
- public Brush Tone=Brushes.SteelBlue;
- public void Set(double n){
- n=Math.Max(0,Math.Min(100,n));double old=(double)GetValue(ValueProperty);
- if(n==(double)GetAnimationBaseValue(ValueProperty))return;
- SetValue(ValueProperty,n);
- BeginAnimation(ValueProperty,IsLoaded&&Shell.MotionEnabled&&n>old?new DoubleAnimation(old,n,TimeSpan.FromMilliseconds(165)){FillBehavior=FillBehavior.Stop}:null);}
- protected override void OnRender(DrawingContext dc){
- var p=new Point(20,20);double v=(double)GetValue(ValueProperty);
- dc.DrawEllipse(null,new Pen(Shell.Paint("#E2E8F2"),3),p,17,17);
- var pen=new Pen(Tone,3){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round};
- if(v>=100){dc.DrawEllipse(null,pen,p,17,17);return;}
- if(v<=0)return;double a=v*Math.PI/50;
- var g=new StreamGeometry();using(var ctx=g.Open()){ctx.BeginFigure(new Point(20,3),false,false);ctx.ArcTo(new Point(20+17*Math.Sin(a),20-17*Math.Cos(a)),new Size(17,17),0,v>50,SweepDirection.Clockwise,true,false);}dc.DrawGeometry(null,pen,g);}
-}
 partial class Shell{
  internal static bool? PreviewMotion=null;
  internal static bool MotionEnabled{get{return PreviewMotion??SystemParameters.ClientAreaAnimation;}}
@@ -34,7 +18,7 @@ partial class Shell{
  if(badge){var a=new DoubleAnimation(.68,1,TimeSpan.FromMilliseconds(320)){EasingFunction=new BackEase{Amplitude=.52,EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop};k.BeginAnimation(ScaleTransform.ScaleXProperty,a);k.BeginAnimation(ScaleTransform.ScaleYProperty,a);}
  };}
  protected static void CheckMotion(){foreach(bool enabled in new[]{false,true}){PreviewMotion=enabled;var c=Confirm(48);Reveal(c,true,0);c.RaiseEvent(new RoutedEventArgs(LoadedEvent));if(c.HasAnimatedProperties!=enabled||(!enabled&&c.Opacity!=1))throw new Exception("Motion test failed");}PreviewMotion=null;}
- protected static Border Confirm(int d){var glyph=I("\uE73E","#FFFFFF",d/2);glyph.HorizontalAlignment=HorizontalAlignment.Center;var b=Box(glyph,"#09845B",d);b.Width=b.Height=d;return b;}
+ protected static Border Confirm(int d){var glyph=Pic(IconCheck,"#FFFFFF",d/2,2);glyph.HorizontalAlignment=HorizontalAlignment.Center;var b=Box(glyph,"#09845B",d);b.Width=b.Height=d;return b;}
 }
 #if DOWNLOADER
 partial class Downloader{
@@ -55,16 +39,5 @@ partial class Downloader{
  if(n%4==1){layer("M0,52 L136,52 V78 H0Z","#39A7B6");layer("M18,58 L59,57 35,59Z M24,65 L46,64 33,66Z","#B5ECE0");}
  layer("M0,47 Q34,67 68,68 Q108,59 136,47 V78 H0Z",p[4]);}
  return c;}
- void Ring(Job j,Button act){
- var g=new Grid{Width=40,Height=40};j.Dial=new Dial{Tone=B(colors[j.State])};g.Children.Add(j.Dial);
- var center=I(new[]{"","\uE769","\uE768","\uE73E","\uE72C","\uE823"}[j.State],colors[j.State],15);center.HorizontalAlignment=HorizontalAlignment.Center;g.Children.Add(center);
- act.Width=act.Height=44;act.BorderBrush=act.Background=Brushes.Transparent;act.Content=g;
- if(j.State==4)act.ToolTip="Повторить загрузку";if(j.State==5)act.ToolTip="Приостановить задание";
- AutomationProperties.SetName(act,act.ToolTip.ToString());
- if(j.State==3&&j.Fresh){Reveal(center,true,0);j.Fresh=false;}
- }
 }
 #endif
-
-
-

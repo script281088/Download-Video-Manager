@@ -99,6 +99,19 @@ class Fetch{
  public static string Active(int i){
  var p=Path.Combine(Root,i+".active");if(File.Exists(p)){var id=File.ReadAllText(p);if(Regex.IsMatch(id,"^[0-9a-f]{32}$")){var dir=Path.Combine(Root,id);if(File.Exists(Path.Combine(dir,Files[i]))&&(i!=1||File.Exists(Path.Combine(dir,"ffprobe.exe"))))return dir;}}return Built;}
  public static string Current(int i){string path=Active(i);if(path==Built||!File.Exists(Path.Combine(path,"version.txt")))return Versions[i]+"  /  "+Channels[i][0];return File.ReadAllText(Path.Combine(path,"version.txt"));}
+// Build date of an FFmpeg package: 20261222, 22.12.26 or 2026-12-22.
+ static DateTime BuiltDate(string s){
+ var m=Regex.Match(s,@"(\d{4})-?(\d\d)-?(\d\d)$");if(m.Success)return new DateTime(int.Parse(m.Groups[1].Value),int.Parse(m.Groups[2].Value),int.Parse(m.Groups[3].Value));
+ m=Regex.Match(s,@"(\d\d)\.(\d\d)\.(\d\d)$");return m.Success?new DateTime(2000+int.Parse(m.Groups[3].Value),int.Parse(m.Groups[2].Value),int.Parse(m.Groups[1].Value)):DateTime.MinValue;}
+ // Decides whether to offer an update. When versions cannot be compared, the update is offered.
+ public static bool Newer(int i,string current,string channel,string found){
+ var now=current.Split(new[]{"  /  "},StringSplitOptions.None);if(now.Length>1&&now[1]!=channel)return true;
+ if(i==1)return BuiltDate(found)>BuiltDate(now[0]).AddDays(1);
+ return found.TrimStart('v')!=now[0].TrimStart('v');}
+ public static string Label(int i,string channel,string found){
+ if(i==0&&!Regex.IsMatch(found,@"^\d"))return "в Releases";
+ if(i==1){var d=BuiltDate(found);return "от "+d.ToString("dd.MM.yyyy");}
+ return i==2&&channel!="stable"?"сборка "+channel:found.TrimStart('v');}
  static void Retire(string folder){
  if(folder==Built||Path.GetDirectoryName(folder)!=Root||!Regex.IsMatch(Path.GetFileName(folder),"^[0-9a-f]{32}$"))return;
  try{if((File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0)return;
@@ -135,7 +148,7 @@ class Fetch{
  if(!apply)return Exec(baseDeno,"upgrade --dry-run "+c,90000).Replace("\r"," ").Replace("\n"," ");
  progress("Deno • загрузка через deno upgrade");Exec(baseDeno,"upgrade --force --no-delta --output \""+exe+"\" "+c,300000);
  }else using(var web=new WebClient()){
- web.Headers["User-Agent"]="DownloadVideoManager/1.3.2";
+ web.Headers["User-Agent"]="DownloadVideoManager/1.4";
  string repo=i==0?"yt-dlp/yt-dlp"+(c=="stable"?"":"-"+c+"-builds"):i==1?(c=="master"?"yt-dlp/FFmpeg-Builds":"FFmpeg-Builds/FFmpeg-Builds"):"denoland/deno";
  var release=Lookup(web,repo,i,c,apply,progress);
  var a=Pick(release,i,c);
@@ -179,7 +192,7 @@ partial class Downloader{
    Directory.CreateDirectory(folder);
    string path=Path.Combine(folder,name);
    try{
-    web.DownloadFile("https://github.com/script281088/Download-Video-Manager/releases/download/v"+v.ToString(v.Revision==0?3:4)+"/"+name,path);
+    web.DownloadFile("https://github.com/script281088/Download-Video-Manager/releases/download/v"+ShortVersion(v)+"/"+name,path);
     if(Fetch.Hash(path)!=digest)throw new InvalidDataException("Ошибка SHA-256. Запуск отменён.");
     return path;
    }catch{if(File.Exists(path))File.Delete(path);throw;}
@@ -199,73 +212,78 @@ partial class Downloader{
    return availableApp;
   }
  }
- void Prefs(){
- var p=Stack(false);var w=Dialog("Настройки",p);w.Width=732;p.Children.Add(Space(ThemePicker(demo),0,0,0,18));
- var dir=PathField(p,"Папка для новых загрузок • существующие задания сохранят свои пути",cfg.Dir);
- p.Children.Add(Space(T("Обновление приложения",18,null,true),0,2,0,9));
- var appStatus=T("Только вручную",13,Muted);appStatus.Width=300;
- var appCheck=Btn("Проверить версию",()=>{});var upgrade=Btn("Обновить",()=>{},"\uE895");
- upgrade.IsEnabled=false;upgrade.Height=appCheck.Height=30;
- Version target=null;
- var appHead=Stack(true);var appLine=Stack(true);
- var values=new[]{"Download Video Manager",installedApp.ToString(3),"main","—"};
- var avail=T("—",13,Blue);
- foreach(var title in new[]{"Приложение","Установлено","Канал","Доступно"}){
-  int i=appHead.Children.Count;var label=T(title,12,Muted,true);
-  var value=i==3?avail:T(values[i],14,null,i==0);
-  label.Width=value.Width=new[]{210,126,110,171}[i];appHead.Children.Add(label);appLine.Children.Add(value);
+ static string ShortVersion(Version v){return v.ToString(v.Revision>0?4:v.Build>0?3:2);}
+ static DockPanel Setting(string title,string about,params FrameworkElement[] controls){
+ var d=new DockPanel{MinHeight=60};for(int i=controls.Length-1;i>=0;i--)Put(d,Space(controls[i],8),Dock.Right);
+ var text=Stack(false,T(title,14,null,true));if(about!=null)text.Children.Add(Space(T(about,13,Muted),0,2));Put(d,text);return d;}
+ static Border Ruled(UIElement child,bool last=false){return new Border{Child=child,BorderBrush=B(Line),BorderThickness=new Thickness(0,1,0,last?1:0)};}
+ class Part{
+ public string Found;public string State="idle";public string Error;
+ public TextBlock Now=T("",13),Status=T("",14);public Button Update,Reset;public ComboBox Channel;
  }
- p.Children.Add(Space(appHead,12,0,0,6));
- p.Children.Add(Space(Box(Stack(false,appLine,Space(Stack(true,upgrade,appCheck,Space(appStatus,8)),0,9)),"White",9,12),0,0,0,13));
- p.Children.Add(Space(T("Обновление компонентов",18,null,true),0,4,0,10));
- var msg=T("Выберите канал и нажмите «Проверить». Обновления действуют для текущего пользователя.",13,Muted);msg.TextWrapping=TextWrapping.Wrap;msg.MaxHeight=62;
- var choices=new ComboBox[3];var current=new TextBlock[3];var latest=new TextBlock[3];
- var table=Stack(false);table.HorizontalAlignment=HorizontalAlignment.Stretch;
- var head=Stack(true);foreach(var h in new[]{"Компонент","Установлено","Канал","Доступно"}){var t=T(h,12,Muted,true);t.Width=new[]{145,191,110,171}[head.Children.Count];head.Children.Add(t);}table.Children.Add(Space(head,12,0,0,6));
- Button check=null;
- Action<bool> lockUi=on=>{busy=on;upgrade.IsEnabled=!on&&target!=null;table.IsEnabled=appCheck.IsEnabled=check.IsEnabled=!on;};
- appCheck.Click+=async(o,e)=>{
-  if(busy)return;
-  lockUi(true);appStatus.Text="Проверка версии в main…";appStatus.ToolTip=null;
-  target=null;avail.Text="—";
-  try{
-   var v=await Task.Run(()=>CheckApp());
-   bool newer=v>installedApp;
-   avail.Text=v.ToString(v.Revision==0?3:4);
-   appStatus.Text=newer?"Доступна новая версия":"Новых версий нет";
-   if(newer)target=v;
-  }catch(Exception ex){appStatus.Text="Проверка не удалась. Подробности при наведении.";appStatus.ToolTip=ex.Message;}
-  finally{lockUi(false);}
- };
- upgrade.Click+=async(o,e)=>{
-  if(busy||target==null)return;
-  lockUi(true);appStatus.Text="Загрузка и проверка SHA-256…";
-  try{
-   var path=await Task.Run(()=>GetInstaller(target));
-   if(Process.Start(new ProcessStartInfo(path){UseShellExecute=true})==null)throw new Exception("Не удалось запустить установщик.");
-   lockUi(false);w.Close();Close();
-  }catch(Exception ex){appStatus.Text="Обновление прервано";appStatus.ToolTip=ex.Message;MessageBox.Show(w,ex.Message,"Download Video Manager");}
-  finally{lockUi(false);}
- };
- Action<string> status=s=>Dispatcher.Invoke(()=>{msg.Text=s;msg.ToolTip=s;});
- Func<int,bool,Task> run=async(i,apply)=>{
- string c=(string)choices[i].SelectedItem;
- try{msg.Text="Проверка • "+Fetch.Names[i];string result=await Task.Run(()=>Fetch.ProcessUpdate(i,c,apply,status));latest[i].Text=result;latest[i].ToolTip=result;
- if(result=="Доступно через Releases")latest[i].ToolTip="GitHub API недоступен. Версия определяется после установки. Подробнее в журнале.";if(apply){current[i].Text=Fetch.Current(i);current[i].ToolTip=current[i].Text;msg.Text="Установлено • "+Fetch.Names[i]+" "+result;}}
- catch(Exception ex){latest[i].Text="Ошибка";latest[i].ToolTip=ex.Message;msg.Text=ex.Message;msg.ToolTip=ex.Message;}};
- for(int n=0;n<3;n++){int i=n;var name=T(Fetch.Names[i],14,null,true);name.Width=145;
- var cur=current[i]=T(demo?Fetch.Versions[i]+"  /  "+Fetch.Channels[i][0]:Fetch.Current(i),13);cur.Width=191;cur.ToolTip=cur.Text;
- var sel=choices[i]=new ComboBox{Width=96,Height=32,Padding=new Thickness(7,5,0,0),ItemsSource=Fetch.Channels[i],SelectedIndex=Math.Max(0,Array.IndexOf(Fetch.Channels[i],cfg.Channel[i]))};
- var ver=latest[i]=T("—",13,Blue);ver.Width=168;sel.SelectionChanged+=(o,e)=>{ver.Text="—";ver.ToolTip=null;};
- var update=Btn("Обновить",()=>{},"\uE895");update.Height=30;
- update.Click+=async(o,e)=>{if(cfg.Jobs.Any(x=>x.Proc!=null)){msg.Text="Сначала приостановите загрузки.";return;}
- lockUi(true);try{cfg.Channel[i]=(string)sel.SelectedItem;Save();await run(i,true);}finally{lockUi(false);}};
- var reset=Btn("Вернуть встроенную версию",()=>{if(cfg.Jobs.Any(x=>x.Proc!=null)){msg.Text="Сначала приостановите загрузки.";return;}Fetch.Reset(i);sel.SelectedIndex=0;cfg.Channel[i]=Fetch.Channels[i][0];cur.Text=Fetch.Current(i);cur.ToolTip=cur.Text;msg.Text="Используется комплект установщика • "+Fetch.Names[i];Save();});reset.Height=30;
- var line=Stack(true,name,cur,Space(sel,0,0,14),ver);table.Children.Add(Space(Box(Stack(false,line,Space(Stack(true,update,reset),0,6)),"White",9,12),0,0,0,8));}
- p.Children.Add(table);p.Children.Add(Space(msg,0,4,0,13));check=Btn("Проверить",()=>{},"\uE72C");
- check.Click+=async(o,e)=>{lockUi(true);try{for(int n=0;n<3;n++)await run(n,false);msg.Text=latest.Any(x=>x.Text=="Ошибка")?(string)latest.First(x=>x.Text=="Ошибка").ToolTip:"Проверка завершена. Для установки нажмите «Обновить» в нужной строке.";}finally{lockUi(false);}};
- w.Closing+=(o,e)=>e.Cancel=busy;
- p.Children.Add(Stack(true,check,Btn("Журнал",()=>{if(!File.Exists(Fetch.LogPath)){MessageBox.Show("Записей пока нет.");return;}Process.Start("notepad.exe",Q(Fetch.LogPath));}),Btn("Сохранить",()=>{if(busy)return;for(int n=0;n<3;n++)cfg.Channel[n]=(string)choices[n].SelectedItem;SetDestination(dir.Text);w.Close();},"",true),Btn("Закрыть",w.Close)));
- if(demo){var outer=new Grid();w.Content=null;outer.Children.Add(p);w.Content=outer;w.SizeToContent=SizeToContent.Manual;w.Height=825;w.Render(Dark?"updates-dark.png":"updates.png");return;}
- w.SizeToContent=SizeToContent.Manual;w.Height=Math.Min(868,SystemParameters.WorkArea.Height);var content=(FrameworkElement)w.Content;w.Content=null;w.Content=new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};w.ShowDialog();}
+ void Prefs(){if(prefsPage==null)prefsPage=BuildPrefs();Say("");inPrefs=true;Draw();}
+ FrameworkElement BuildPrefs(){
+ var p=new StackPanel{Margin=new Thickness(24,14,14,16)};
+ var title=new DockPanel{Margin=new Thickness(0,0,0,10)};Put(title,T("Настройки",24,null,true),Dock.Left);Put(title,Space(T("Изменения сохраняются сразу",13,Muted),14,6));p.Children.Add(title);
+ var dirText=T(cfg.Dir,14);var dirBox=Box(Space(dirText,0),Field,8);dirBox.Height=40;dirBox.Width=390;dirBox.Padding=new Thickness(12,0,12,0);dirBox.Cursor=System.Windows.Input.Cursors.Hand;
+ dirBox.MouseLeftButtonUp+=(o,e)=>{try{OpenDir(cfg.Dir);}catch(Exception x){MessageBox.Show(x.Message,"Download Video");}};
+ p.Children.Add(Ruled(Setting("Папка для новых загрузок","Добавленные ранее ролики сохранят свои папки",dirBox,Browse(()=>cfg.Dir,"Папка для новых загрузок",SetDestination))));
+ Action limitPaint;var limit=Segments(Enumerable.Range(1,MaxParallel).Select(n=>n.ToString()).ToArray(),()=>Limit()-1,i=>SetLimit(i+1),48,out limitPaint);
+ p.Children.Add(Ruled(Setting("Одновременные загрузки","Если сайт отвечает ошибками, уменьшите число",limit)));
+ p.Children.Add(Ruled(Setting("Тема оформления",null,ThemeChoice(demo)),true));
+ var head=new DockPanel{Margin=new Thickness(0,20,0,10)};var message=T("Проверяются только вручную",13,Muted);
+ var check=Btn("Проверить обновления",()=>{});check.Margin=new Thickness(4,0,0,0);Put(head,check,Dock.Right);
+ Put(head,Link("Журнал",()=>{if(!File.Exists(Fetch.LogPath)){MessageBox.Show("Записей пока нет.");return;}Process.Start("notepad.exe",Q(Fetch.LogPath));}),Dock.Right);
+ Put(head,T("Обновления",18,null,true),Dock.Left);Put(head,Space(message,14,3,8));p.Children.Add(head);
+ var stop=Btn("Приостановить все",PauseAll);stop.Background=stop.BorderBrush=B(Bg);stop.Margin=new Thickness(0);
+ var warn=new DockPanel();Put(warn,stop,Dock.Right);Put(warn,T("Идут загрузки. Чтобы установить обновление, приостановите их."));
+ var banner=Box(warn,"#DCE5FA",10);banner.Padding=new Thickness(16,6,6,6);banner.Margin=new Thickness(0,0,0,8);p.Children.Add(banner);
+ var widths=new double[]{-1,216,132,186,112};
+ p.Children.Add(Space(Columns(widths,T("Компонент",13,Muted),T("Установлено",13,Muted),T("Канал",13,Muted),T("Состояние",13,Muted),null),0,4,0,8));
+ string[] names={"Download Video Manager","yt-dlp","FFmpeg и FFprobe","Deno"};string[] about={"Само приложение","Получает и скачивает видео","Соединяют видео и звук","Нужен для некоторых сайтов"};
+ var parts=new Part[4];Version appFound=null;
+ Func<bool> active=()=>cfg.Jobs.Any(j=>j.State==1);
+ Action sync=()=>{
+ dirText.Text=cfg.Dir;dirBox.ToolTip="Открыть папку • "+cfg.Dir;limitPaint();bool any=false,run=active();
+ for(int i=0;i<4;i++){var x=parts[i];int n=i-1;
+ x.Now.Text=i==0?ShortVersion(installedApp):demo?Fetch.Versions[n]:Fetch.Current(n).Split(new[]{"  /  "},StringSplitOptions.None)[0];x.Now.ToolTip=x.Now.Text;
+ if(x.Reset!=null){x.Reset.Visibility=!demo&&Fetch.Active(n)!=Fetch.Built?Visibility.Visible:Visibility.Collapsed;x.Reset.IsEnabled=!busy&&!run;x.Channel.IsEnabled=!busy;}
+ bool fresh=x.State=="new";any|=fresh;x.Update.Visibility=fresh?Visibility.Visible:Visibility.Hidden;x.Update.IsEnabled=fresh&&!busy&&!run;
+ x.Status.Text=x.State=="idle"?"Не проверялось":x.State=="wait"?"Проверяется…":x.State=="load"?"Устанавливается…":x.State=="same"?"Последняя версия":x.State=="done"?"Обновлено":x.State=="error"?"Ошибка":"Доступна "+x.Found;
+ x.Status.ToolTip=x.State=="error"?x.Error:x.Status.Text;x.Status.Foreground=B(fresh?Blue:x.State=="done"?Good:x.State=="error"?Bad:Muted);x.Status.FontWeight=fresh||x.State=="done"||x.State=="error"?FontWeights.SemiBold:FontWeights.Normal;}
+ check.IsEnabled=!busy;banner.Visibility=run&&any?Visibility.Visible:Visibility.Collapsed;};
+ Action<string> tell=s=>Dispatcher.Invoke(()=>{message.Text=s;message.ToolTip=s;});
+ Action<Part,Exception> fail=(x,e)=>{x.State="error";x.Error=e.Message;tell(e.Message);};
+ for(int n=0;n<4;n++){int i=n,k=n-1;var x=parts[i]=new Part();
+ var now=Stack(false,x.Now);FrameworkElement channel=Space(T("main"),12);
+ if(i>0){
+ x.Channel=new ComboBox{Width=116,Height=36,HorizontalAlignment=HorizontalAlignment.Left,ItemsSource=Fetch.Channels[k],SelectedIndex=Math.Max(0,Array.IndexOf(Fetch.Channels[k],cfg.Channel[k]))};channel=x.Channel;
+ System.Windows.Automation.AutomationProperties.SetName(x.Channel,"Канал "+names[i]);
+ x.Channel.SelectionChanged+=(o,e)=>{cfg.Channel[k]=(string)x.Channel.SelectedItem;x.State="idle";Save();sync();};
+ x.Reset=Link("Вернуть встроенную версию",()=>{if(cfg.Jobs.Any(j=>j.Proc!=null))return;Fetch.Reset(k);x.Channel.SelectedIndex=0;x.State="idle";Save();sync();});
+ x.Reset.Content=T("Вернуть встроенную версию",13,Blue);x.Reset.Height=20;x.Reset.Padding=new Thickness(0);x.Reset.HorizontalAlignment=HorizontalAlignment.Left;now.Children.Add(x.Reset);}
+ x.Update=Btn("Обновить",()=>{},"",true);x.Update.Width=112;x.Update.Padding=x.Update.Margin=new Thickness(0);
+ x.Update.Click+=async(o,e)=>{
+ if(busy||active())return;busy=installing=true;x.State="load";sync();
+ try{
+ if(i==0){tell("Загрузка установщика и проверка SHA-256…");var path=await Task.Run(()=>GetInstaller(appFound));
+ if(Process.Start(new ProcessStartInfo(path){UseShellExecute=true})==null)throw new Exception("Не удалось запустить установщик.");busy=false;Close();return;}
+ string c=cfg.Channel[k];await Task.Run(()=>Fetch.ProcessUpdate(k,c,true,tell));x.State="done";tell("Установлено • "+names[i]);
+ }catch(Exception ex){fail(x,ex);}
+ finally{busy=installing=false;sync();}
+ Run();};
+ var row=Columns(widths,Space(Stack(false,T(names[i],14,null,true),Space(T(about[i],13,Muted),0,2)),0,0,12),Space(now,0,0,12),channel,Space(x.Status,0,0,12),x.Update);row.Height=61;p.Children.Add(Ruled(row));}
+ check.Click+=async(o,e)=>{
+ if(busy)return;busy=true;int errors=0,found=0;
+ for(int i=0;i<4;i++)parts[i].State="wait";sync();
+ try{for(int n=0;n<4;n++){int i=n;var x=parts[i];tell("Проверка • "+names[i]);
+ try{
+ if(i==0){var v=await Task.Run(()=>CheckApp());bool newer=v>installedApp;appFound=newer?v:null;x.Found=ShortVersion(v);x.State=newer?"new":"same";}
+ else{string c=cfg.Channel[i-1];string result=await Task.Run(()=>Fetch.ProcessUpdate(i-1,c,false,tell));x.Found=Fetch.Label(i-1,c,result);x.State=Fetch.Newer(i-1,Fetch.Current(i-1),c,result)?"new":"same";}
+ if(x.State=="new")found++;
+ }catch(Exception ex){errors++;fail(x,ex);}sync();}}
+ finally{busy=false;if(errors==0)tell(found>0?"Найдены обновления":"Установлены последние версии");sync();}};
+ if(demo){string[] sample={"same","new","same","same"};for(int i=0;i<4;i++)parts[i].State=sample[i];parts[1].Found="2026.12.20";}
+ prefsSync=sync;sync();
+ return new ScrollViewer{Content=p,Focusable=false,VerticalScrollBarVisibility=ScrollBarVisibility.Visible,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};}
 }

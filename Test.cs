@@ -11,6 +11,7 @@ partial class Downloader {
  if(!qualityOrder.Select(id=>resolutions[id]).SequenceEqual(new[]{0,2160,1440,1080,720,480})||resolutions[2]!=1080||resolutions[5]!=1440)throw new Exception("Quality mapping");
  var sample=InstallerName(new Version(1,3,2,0));var hex=new string('a',64);
  if(sample!="DVM-1.3.2-Setup-x64.exe"||InstallerDigest(hex+"  "+sample+"\n",sample)!="sha256:"+hex)throw new Exception("Installer manifest");
+ if(ShortVersion(new Version(1,4,0,0))!="1.4"||ShortVersion(new Version(1,4,1,0))!="1.4.1"||InstallerName(new Version(1,4,0,0))!="DVM-1.4.0-Setup-x64.exe")throw new Exception("Release name");
  try{InstallerDigest(hex+"  wrong.exe",sample);throw new Exception("Invalid asset accepted");}catch(System.IO.InvalidDataException){}
  if(ParseAppVersion("Download Video Manager 1.3.1 • Windows x64")!=new Version(1,3,1,0)||ParseAppVersion("Download Video Manager 1.10")<=new Version(1,9,0,0))throw new Exception("Version comparison");
  var headers=new System.Net.WebHeaderCollection();
@@ -27,10 +28,18 @@ partial class Downloader {
  if(!saved.FolderConfirmed||saved.Dir!=next||saved.Jobs.Any(j=>j.Dir!=dir))throw new Exception("Destination persistence");
  try{w.SetDestination("relative");throw new Exception("Relative path accepted");}
  catch(Exception ex){if(ex.Message=="Relative path accepted"||w.cfg.Dir!=next)throw;}
- var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(150)};int tries=0;
- timer.Tick+=(o,e)=>{var a=w.cfg.Jobs[0];var b=w.cfg.Jobs[1];if(++tries>60||b.State==3||b.State==4){
- timer.Stop();File.WriteAllText("test.log",a.State+" "+a.Error+" "+b.State+" "+b.Error+" "+b.Title+" "+b.Percent+" "+b.Info);
- app.Shutdown(a.State==4&&b.State==3&&b.Percent==100&&b.Info.Contains("720")&&json.Deserialize<Config>(json.Serialize(w.cfg)).Jobs.Count==2?0:1);}};
+ if(json.Deserialize<Config>("{\"Dir\":\"C:\\\\Old\",\"FolderConfirmed\":true,\"Jobs\":[]}").Parallel!=2)throw new Exception("Limit in an old queue");
+ if(Fetch.Newer(0,"2026.12.12  /  stable","stable","2026.12.12")||!Fetch.Newer(0,"2026.12.12  /  stable","stable","2026.12.20")||!Fetch.Newer(0,"2026.12.12  /  stable","nightly","2026.12.12")||!Fetch.Newer(0,"2026.12.12  /  stable","stable","Доступно через Releases"))throw new Exception("yt-dlp comparison");
+ if(Fetch.Newer(1,"N-130574 · 22.12.26  /  master","master","master · 2026-12-22")||!Fetch.Newer(1,"N-130574-gcd228d5f72-20261222  /  master","master","master · 2026-12-28"))throw new Exception("FFmpeg comparison");
+ if(Fetch.Newer(2,"2.9.10  /  stable","stable","v2.9.10")||!Fetch.Newer(2,"2.9.10  /  stable","stable","v2.10.0"))throw new Exception("Deno comparison");
+ // Four slow jobs check the limit. Two jobs with one title must take turns.
+ w.cfg.Parallel=2;foreach(var tail in new[]{"slow/1","slow/2","slow/3","same/1","same/2"})w.cfg.Jobs.Add(new Job{Dir=dir,Url="https://example.org/"+tail,State=5});
+ int peak=0;
+ var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(50)};var clock=System.Diagnostics.Stopwatch.StartNew();
+ timer.Tick+=(o,e)=>{var a=w.cfg.Jobs[0];var b=w.cfg.Jobs[1];peak=Math.Max(peak,w.cfg.Jobs.Count(j=>j.State==1));
+ if(clock.Elapsed.TotalSeconds>60||w.cfg.Jobs.All(j=>j.State==3||j.State==4)){
+ timer.Stop();var states=string.Join(",",w.cfg.Jobs.Select(j=>j.State));File.WriteAllText("test.log","states "+states+" peak "+peak+" "+a.Error+" "+b.Error+" "+b.Title+" "+b.Percent+" "+b.Info+" "+string.Join(" ",w.cfg.Jobs.Skip(2).Select(j=>j.Error)));
+ app.Shutdown(states=="4,3,3,3,3,3,3"&&peak==2&&b.Percent==100&&b.Info.Contains("720")&&json.Deserialize<Config>(json.Serialize(w.cfg)).Jobs.Count==7?0:1);}};
  timer.Start();w.Dispatcher.BeginInvoke(new Action(w.Run));return app.Run();
  }catch(Exception e){File.WriteAllText("test.log",e.ToString());return 2;}}
  }
@@ -39,7 +48,14 @@ class Stub{
  public static int Main(string[] args){
  Console.OutputEncoding=new UTF8Encoding(false);
  if(args.Last().EndsWith("error")){Console.Error.WriteLine("Expected error");return 1;}
+ var parts=args.Last().Split('/');
+ if(parts.Length==5){
+ bool same=parts[3]=="same";string name=same?"Same":"Slow "+parts[4],gate=name+".lock";
+ Console.WriteLine("META\""+name+"\"|1280x720|2:12|NA");System.Threading.Thread.Sleep(500);
+ if(File.Exists(gate)){Console.Error.WriteLine("Two writers");return 9;}
+ File.WriteAllText(gate,"");Console.WriteLine("PROG 50.0%|52428800|104857600|NA|2097152|25");System.Threading.Thread.Sleep(700);
+ var file=Path.Combine(Environment.CurrentDirectory,name+".mp4");File.WriteAllText(file,"test");File.Delete(gate);Console.WriteLine("FILE"+file);return 0;}
  if(args.Last()!="https://example.org/?video=A&v=2"||!args.Contains("--ffmpeg-location")||!args.Contains("--no-playlist"))return 2;
- Console.WriteLine("META\"Видео | тест\"|1280x720|2:12|NA");Console.WriteLine("PROG 52.3%|100MiB|NA|2MiB/s");
+ Console.WriteLine("META\"Видео | тест\"|1280x720|2:12|NA");Console.WriteLine("PROG 52.3%|54840524|104857600|NA|2097152|24");
  var p=Path.Combine(Environment.CurrentDirectory,"demo.mp4");File.WriteAllText(p,"test");Console.WriteLine("FILE"+p);return 0;}
 }

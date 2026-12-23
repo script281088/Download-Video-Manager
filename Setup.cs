@@ -92,7 +92,7 @@ class Setup:Shell{
   Upgrade(dir);
  }else Deploy(dir);
  try{using(var k=Registry.LocalMachine.CreateSubKey(key)){
- k.SetValue("DisplayName",product);k.SetValue("DisplayVersion","1.3.2");k.SetValue("InstallLocation",dir);k.SetValue("DisplayIcon",Path.Combine(dir,files[8]));k.SetValue("UninstallString",Q(Path.Combine(dir,files[1]))+" /remove");k.SetValue("EstimatedSize",460500);}
+ k.SetValue("DisplayName",product);k.SetValue("DisplayVersion","1.4");k.SetValue("InstallLocation",dir);k.SetValue("DisplayIcon",Path.Combine(dir,files[8]));k.SetValue("UninstallString",Q(Path.Combine(dir,files[1]))+" /remove");k.SetValue("EstimatedSize",460500);}
  Links(dir,desktop,false);}catch{if(update)throw;try{Links(dir,true,true);}catch{}Registry.LocalMachine.DeleteSubKeyTree(key,false);Clean(dir);throw;}}
  static void Empty(string dir){
   if(Directory.Exists(dir)&&!Directory.EnumerateFileSystemEntries(dir).Any())Directory.Delete(dir);
@@ -147,7 +147,7 @@ class Setup:Shell{
   var row=Stack(true);
   Action<string,string> add=(name,info)=>{
    var help=Btn("?",()=>MessageBox.Show(this,info,name,MessageBoxButton.OK,MessageBoxImage.Information));
-   help.ToolTip=info;help.Height=25;help.Width=25;help.Padding=new Thickness(0);
+   help.ToolTip=info;help.Height=25;help.Width=25;help.Background=help.BorderBrush=B(Pick);help.Padding=new Thickness(0);
    System.Windows.Automation.AutomationProperties.SetName(help,"Справка: "+name);
    row.Children.Add(T(name,14,Blue));row.Children.Add(Space(help,6,0,18));
   };
@@ -160,7 +160,7 @@ class Setup:Shell{
  void Page(bool done){
  Title="Установка "+product;
  var badge=(FrameworkElement)(done?Confirm(56):Logo(56));
- var top=Box(Stack(true,badge,Space(Stack(false,T(done?(portable?"Портативная версия готова":"Установка завершена"):product,23,null,true),Space(T("Версия 1.3.2   •   Windows x64   •   Автономная установка",13,Muted),0,4)),16)),"#E3EDFF",0,26);
+ var top=Box(Stack(true,badge,Space(Stack(false,T(done?(portable?"Портативная версия готова":"Установка завершена"):product,23,null,true),Space(T("Версия 1.4   •   Windows x64   •   Автономная установка",13,Muted),0,4)),16)),Side,0,26);
  var p=Stack(false);p.VerticalAlignment=VerticalAlignment.Top;
  var bar=Stack(true);bar.HorizontalAlignment=HorizontalAlignment.Right;
  if(!done){
@@ -170,12 +170,12 @@ class Setup:Shell{
  p.Children.Add(Space(Stack(true,installed,Space(portableChoice,26)),0,0,0,17));
  var label=T("Папка установки",16,null,true);p.Children.Add(label);
  folder=new TextBox{Text=Home,Height=36,VerticalContentAlignment=VerticalAlignment.Center,Padding=new Thickness(9,0,9,0),BorderBrush=B(Line)};
- var line=new DockPanel();Put(line,Space(Btn("Обзор",()=>{using(var d=new Forms.FolderBrowserDialog{Description="Выберите пустую папку",SelectedPath=folder.Text})if(d.ShowDialog()==Forms.DialogResult.OK)folder.Text=d.SelectedPath;}),8),Dock.Right);Put(line,folder);p.Children.Add(Space(line,0,9,0,17));
- p.Children.Add(Box(Stack(false,T("Компоненты в комплекте",14,null,true),Space(ComponentHelp(),0,6)),"White",9,14));
+ var line=new DockPanel();Put(line,Space(Browse(()=>folder.Text,"Выберите пустую папку",x=>folder.Text=x),8),Dock.Right);Put(line,Input(folder));p.Children.Add(Space(line,0,9,0,17));
+ p.Children.Add(Box(Stack(false,T("Компоненты в комплекте",14,null,true),Space(ComponentHelp(),0,6)),Field,9,14));
  shortcut=new CheckBox{Content="Создать ярлык на рабочем столе",IsChecked=true};p.Children.Add(Space(shortcut,0,18,0,14));
  desc=T("Для всех пользователей   •   450 МБ   •   Потребуются права администратора",12,Muted);p.Children.Add(desc);
- start=Btn("Установить",Begin,"\uE72E",true);bar.Children.Add(start);
- var unpack=Btn("Распаковать",Begin,"\uE896",true);unpack.Visibility=Visibility.Collapsed;bar.Children.Add(unpack);
+ start=Btn("Установить",Begin,"",true);bar.Children.Add(start);
+ var unpack=Btn("Распаковать",Begin,"",true);unpack.Visibility=Visibility.Collapsed;bar.Children.Add(unpack);
  string standard=Home,standalone=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),product+" Portable"),note=desc.Text;
  Action<bool> change=value=>{
   if(portable)standalone=folder.Text;else standard=folder.Text;
@@ -190,10 +190,10 @@ class Setup:Shell{
  }else{
  p.Children.Add(T("Все четыре компонента установлены",18,null,true));
  var msg=T("Вставьте ссылку через Ctrl + V. Для смены ветки откройте «Настройки» и выберите канал для нужного компонента.",14,Muted);msg.TextWrapping=TextWrapping.Wrap;p.Children.Add(Space(msg,0,12));
- p.Children.Add(Space(Box(T(Home,13,Blue),"White",8,12),0,20));Reveal(badge,true,0);Reveal(p,false,65);
- bar.Children.Add(Btn("Запустить",()=>{Process.Start(Path.Combine(Home,files[0]));Close();},"\uE768",true));}
+ p.Children.Add(Space(Box(T(Home,13,Blue),Field,8,12),0,20));Reveal(badge,true,0);Reveal(p,false,65);
+ bar.Children.Add(Btn("Запустить",()=>{Process.Start(Path.Combine(Home,files[0]));Close();},"",true));}
  bar.Children.Add(Btn(done?"Закрыть":"Отмена",Close));
- var root=new DockPanel();Put(root,top);Put(root,Box(Space(bar,0,15,16,15),"White",0),Dock.Bottom);Put(root,Space(p,26,20,26,0));Content=root;}
+ var root=new DockPanel();Put(root,top);Put(root,Box(Space(bar,0,15,16,15),Side,0),Dock.Bottom);Put(root,Space(p,26,20,26,0));Content=root;}
  async void Begin(){try{
  Home=Validate(folder.Text.Trim());working=true;IsEnabled=false;desc.Text="Распаковка и проверка контрольных сумм…";
  if(portable){await Task.Run(()=>Deploy(Home,true));Page(true);return;}
@@ -233,4 +233,3 @@ class Setup:Shell{
  w.ShowDialog();return 0;
  }catch(Exception e){if(test)File.WriteAllText("failure.log",e.ToString());else MessageBox.Show(e.Message,product);return 1;}}
 }
-
