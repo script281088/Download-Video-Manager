@@ -1,13 +1,11 @@
-# Download Video Manager v1.4.1
+# Download Video Manager v1.4.2
 
 ### Русский
 
-- **Проверка обновлений.** Компоненты сравниваются со списками SHA-256 на страницах релизов. Исчерпанный лимит GitHub API больше не вызывает ошибку.
-- **Статус yt-dlp.** Обновление предлагается, только если установленный файл отличается от опубликованного.
-- **Папка загрузок.** Выбор папки убран из главного окна. Он остался в настройках.
+- **Кэш yt-dlp.** Очищается перед запуском очереди, если в этот момент ничего не скачивается. Готовые и недокачанные видео не удаляются.
+- **Превью.** Для YouTube загружается картинка JPEG. Изображения, которые Windows не открывает, преобразуются через FFmpeg. После ошибки загрузка превью повторяется.
 
 ### English
 
-- **Update checks.** Components are compared with the SHA-256 lists on release pages. An exhausted GitHub API limit no longer causes an error.
-- **yt-dlp status.** An update is offered only when the installed file differs from the published one.
-- **Download folder.** The folder button was removed from the main window. Choose the folder in Settings.
+- **yt-dlp cache.** It is cleared before the queue starts, if nothing is downloading at that moment. Finished and partially downloaded videos are kept.
+- **Previews.** YouTube previews are loaded as JPEG. Images that Windows cannot open are converted with FFmpeg. A failed preview is loaded again.

@@ -43,8 +43,16 @@ partial class Downloader{
  j.Proc=null;j.State=2;j.Speed="";j.Rate=j.Eta=0;}
  // Two jobs that would write the same file must not run together.
  bool Clash(Job j){return cfg.Jobs.Any(x=>x!=j&&x.State==1&&string.Equals(x.Dir,j.Dir,StringComparison.OrdinalIgnoreCase)&&(x.Url==j.Url||(j.Title!=null&&string.Equals(x.Title,j.Title,StringComparison.OrdinalIgnoreCase))));}
+ // The yt-dlp cache is shared by all downloads, so it is cleared only while none of them is running.
+ async void CleanCache(){
+ cleaning=true;Refresh();var folder=Component(0);
+ try{await Task.Run(()=>Fetch.CleanCache(folder));}catch(Exception){}
+ cleaning=false;cleaned=true;Run();}
  void Run(){
  if(closing)return;
+ bool ready=cleaned;cleaned=false;
+ if(cleaning){Refresh();return;}
+ if(!ready&&!installing&&cfg.Jobs.Any(x=>x.State==5)&&!cfg.Jobs.Any(x=>x.State==1||x.Proc!=null)){CleanCache();return;}
  while(!installing&&cfg.Jobs.Count(x=>x.State==1)<Limit()){
  var j=cfg.Jobs.FirstOrDefault(x=>x.State==5&&!Clash(x));if(j==null)break;Start(j);}
  Refresh();}
@@ -53,13 +61,17 @@ partial class Downloader{
  string ff=File.Exists(Path.Combine(Component(1),"ffmpeg.exe"))?" --ffmpeg-location "+Q(Path.Combine(Component(1),"ffmpeg.exe")):"";
  string deno=File.Exists(Path.Combine(Component(2),"deno.exe"))?" --js-runtimes "+Q("deno:"+Path.Combine(Component(2),"deno.exe")):"";
  return "--ignore-config --no-playlist --no-simulate --no-overwrites --continue --progress --newline --encoding utf-8 --windows-filenames --trim-filenames 170 "+
- "--print "+Q("before_dl:META%(title)j|%(resolution)s|%(duration_string)s|%(thumbnail)s")+" --print "+Q("after_move:FILE%(filepath)s")+
+ "--print "+Q("before_dl:PICS%(thumbnails.:.url)j")+" --print "+Q("before_dl:META%(title)j|%(resolution)s|%(duration_string)s|%(thumbnail)s")+" --print "+Q("after_move:FILE%(filepath)s")+
  " --progress-template "+Q("download:PROG%(progress._percent_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s")+
  ff+deno+limit+" -P "+Q(j.Dir.Replace("%","%%")+"\\.")+" -o "+Q("%(title)s.%(ext)s")+" -- "+Q(j.Url);}
  static double Number(string s){double n;return double.TryParse(s.Trim().TrimEnd('%'),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out n)&&!double.IsNaN(n)&&!double.IsInfinity(n)?n:-1;}
+ void SetThumb(Job j,string[] list){
+ var url=Fetch.PickImage(list);if(url==null)return;
+ if(j.Thumb!=url){j.Thumb=url;j.Art=null;j.ArtNext=DateTime.MinValue;}Thumb(j);}
  void LineReceived(Job j,string line){
- if(line.StartsWith("META")){var a=line.Substring(4).Split('|');if(a.Length>=4){j.Title=json.Deserialize<string>(string.Join("|",a.Take(a.Length-3)));j.Info=a[a.Length-3]+"   •   "+a[a.Length-2];if(j.Thumb!=a.Last())j.Art=null;j.Thumb=a.Last();Thumb(j);
+ if(line.StartsWith("META")){var a=line.Substring(4).Split('|');if(a.Length>=4){j.Title=json.Deserialize<string>(string.Join("|",a.Take(a.Length-3)));j.Info=a[a.Length-3]+"   •   "+a[a.Length-2];if(j.Thumb==null)SetThumb(j,new[]{a.Last()});
  if(j.Proc!=null&&Clash(j)){Stop(j);j.State=5;Run();return;}}}
+ else if(line.StartsWith("PICS"))SetThumb(j,json.Deserialize<string[]>(line.Substring(4)));
  else if(line.StartsWith("FILE"))j.FileName=line.Substring(4);
  else if(line.StartsWith("PROG")){var a=line.Substring(4).Split('|');if(a.Length>=6){
  double p=Number(a[0]),total=Number(a[2]);if(total<=0)total=Number(a[3]);if(p>=0)j.Percent=p;
@@ -78,6 +90,7 @@ partial class Downloader{
  finally{proc.Dispose();}
  j.Proc=null;await Dispatcher.InvokeAsync(new Action(Run));}
  [STAThread]static int Main(string[] args){try{
+ System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
  var test=args.Length>0&&args[0]=="/test";var w=new Downloader(test);if(test)w.cfg.Dir=@"C:\Users\User\Video\DownloadVideoManager";
  if(test){w.TestShots();return 0;}
  using(var m=new System.Threading.Mutex(false,@"Local\DownloadVideoUI1")){if(!m.WaitOne(0)){MessageBox.Show("Программа уже открыта.");return 0;}new Application().Run(w);}return 0;

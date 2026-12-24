@@ -1,4 +1,5 @@
-﻿using System;
+﻿using System.Windows.Media.Imaging;
+using System;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -116,6 +117,38 @@ class Fetch{
  psi.EnvironmentVariables["NO_COLOR"]="1";
  using(var p=Process.Start(psi)){var a=p.StandardOutput.ReadToEndAsync();var b=p.StandardError.ReadToEndAsync();if(!p.WaitForExit(timeout)){p.Kill();throw new Exception("Превышено время ожидания.");}
  string s=(a.Result+"\n"+b.Result).Trim();if(p.ExitCode!=0)throw new Exception(s);return s;}}
+ // yt-dlp lists pictures from worst to best and prefers WebP, which Windows may be unable to open.
+ public static string PickImage(string[] list){
+  if(list==null)return null;var urls=list.Where(u=>u!=null&&u.StartsWith("https://")).ToArray();if(urls.Length==0)return null;
+  var tube=urls.Select(u=>Regex.Match(u,@"^https://i\d*\.ytimg\.com/vi(?:_webp)?/([\w-]{11})/")).FirstOrDefault(m=>m.Success);
+  if(tube!=null)return "https://i.ytimg.com/vi/"+tube.Groups[1].Value+"/mqdefault.jpg";
+  return urls.LastOrDefault(u=>Regex.IsMatch(u,@"^[^?#]+\.(jpe?g|png)(?:[?#]|$)",RegexOptions.IgnoreCase))??urls.Last();
+ }
+ public static BitmapImage Image(string url,string ffmpeg){
+  Exception last=null;
+  for(int n=0;n<2;n++)try{
+   if(n>0)System.Threading.Thread.Sleep(2000);
+   var web=(HttpWebRequest)WebRequest.Create(url);web.UserAgent=Agent;web.Timeout=web.ReadWriteTimeout=15000;
+   using(var answer=web.GetResponse())using(var stream=answer.GetResponseStream())using(var data=new MemoryStream()){
+    var part=new byte[65536];int size;while((size=stream.Read(part,0,part.Length))>0){data.Write(part,0,size);if(data.Length>20000000)throw new Exception("Картинка больше 20 МБ");}
+    return Decode(data.ToArray(),ffmpeg);}
+  }catch(Exception e){last=e;}
+  Log(0,"превью",Regex.Replace(last.Message.Trim(),@"\s+"," ")+" • "+new Uri(url).Host);throw last;
+ }
+ public static BitmapImage Decode(byte[] data,string ffmpeg){
+  try{return Bitmap(data);}catch(Exception){if(!File.Exists(ffmpeg))throw;}
+  string file=Path.Combine(Path.GetTempPath(),"dvm-"+Guid.NewGuid().ToString("N")),ready=file+".jpg";
+  try{File.WriteAllBytes(file,data);Exec(ffmpeg,"-v error -y -i \""+file+"\" -frames:v 1 -vf scale=640:-2 \""+ready+"\"",20000);return Bitmap(File.ReadAllBytes(ready));}
+  finally{try{File.Delete(file);File.Delete(ready);}catch(IOException){}}
+ }
+ static BitmapImage Bitmap(byte[] data){
+  using(var stream=new MemoryStream(data)){var b=new BitmapImage();b.BeginInit();b.CacheOption=BitmapCacheOption.OnLoad;b.DecodePixelWidth=640;b.StreamSource=stream;b.EndInit();b.Freeze();return b;}
+ }
+ // A failed cleanup is only logged: the download must start anyway.
+ public static void CleanCache(string folder){
+  try{Exec(Path.Combine(folder,Files[0]),"--ignore-config --rm-cache-dir",30000);Log(0,"кэш","Очищен");}
+  catch(Exception e){Log(0,"кэш","Не очищен • "+e.Message.Trim().Split('\n').Last().Trim());}
+ }
  public static string VersionOf(string exe,int i){
  string v=Exec(exe,i==0?"--ignore-config --version":i==1?"-version":"--version",30000).Split('\n')[0].Trim();
  if(i==1)v=v.Split(' ')[2];if(i==2)v=v.Split(' ')[1];if(v.Length==0)throw new Exception("Пустая версия.");return v;}
@@ -249,7 +282,7 @@ partial class Downloader{
  p.Children.Add(Space(Columns(widths,T("Компонент",13,Muted),T("Установлено",13,Muted),T("Канал",13,Muted),T("Состояние",13,Muted),null),0,4,0,8));
  string[] names={"Download Video Manager","yt-dlp","FFmpeg и FFprobe","Deno"};string[] about={"Само приложение","Получает и скачивает видео","Соединяют видео и звук","Нужен для некоторых сайтов"};
  var parts=new Part[4];Version appFound=null;
- Func<bool> active=()=>cfg.Jobs.Any(j=>j.State==1);
+ Func<bool> active=()=>cleaning||cfg.Jobs.Any(j=>j.State==1);
  Action sync=()=>{
  dirText.Text=cfg.Dir;dirBox.ToolTip="Открыть папку • "+cfg.Dir;limitPaint();bool any=false,run=active();
  for(int i=0;i<4;i++){var x=parts[i];int n=i-1;

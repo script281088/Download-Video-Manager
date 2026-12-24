@@ -21,6 +21,8 @@ public class Job{
  [ScriptIgnore]public bool Fresh;
  [ScriptIgnore]public double Done,Total,Rate,Eta;
  [ScriptIgnore]public BitmapImage Art;
+ [ScriptIgnore]public bool ArtBusy;
+ [ScriptIgnore]public DateTime ArtNext;
  internal View Ui;
 }
 class View{
@@ -39,7 +41,7 @@ partial class Downloader:Shell{
  static string store=Paths.Profile;
  static string settings=Path.Combine(store,"queue.json");
  static JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=32000000};
- Config cfg=new Config();int filter;bool closing,demo,busy,installing,tight;
+ Config cfg=new Config();int filter;bool closing,demo,busy,installing,cleaning,cleaned,tight;
  string[] filters={"Все загрузки","Загружаются","На паузе","Завершены","Ошибки","В очереди"};
  string[] icons={IconList,IconLoad,IconPause,IconCheck,IconAlert,IconClock};
  static readonly int[] navOrder={0,1,5,2,3,4};
@@ -175,7 +177,7 @@ partial class Downloader:Shell{
  var status=T(states[j.State]+(j.State==2&&j.Percent>0?", "+j.Percent.ToString("0")+" %":""),14,tones[j.State],true);var info=Stack(false,status);
  if(j.State==2){var track=new Grid{Height=4,Margin=new Thickness(0,7,0,0)};track.Children.Add(new Border{Background=B(Line),CornerRadius=new CornerRadius(2)});
  var part=Columns(new double[]{-1,-1},new Border{Background=B(Warn),CornerRadius=new CornerRadius(2)},null);v.Past=part.ColumnDefinitions[0];v.Rest=part.ColumnDefinitions[1];track.Children.Add(part);info.Children.Add(track);}
- else{var note=T(j.State==3?"Сохранено на диск":j.State==4?Reason(j.Error):Clash(j)?"Ждёт ролик с тем же именем":"Начнётся автоматически",13,Muted);info.Children.Add(Space(note,0,3));
+ else{var note=T(j.State==3?"Сохранено на диск":j.State==4?Reason(j.Error):Clash(j)?"Ждёт ролик с тем же именем":cleaning?"Очистка кэша yt-dlp…":"Начнётся автоматически",13,Muted);info.Children.Add(Space(note,0,3));
  if(j.State==4){info.Background=Brushes.Transparent;info.Cursor=Cursors.Hand;info.ToolTip="Показать подробности";info.MouseLeftButtonUp+=(o,e)=>MessageBox.Show(j.Error??"","Ошибка загрузки");}}
  var act=Btn(j.State==3?"Открыть папку":j.State==4?"Повторить":j.State==5?"Пауза":"Продолжить",()=>{
  if(j.State==3){if(File.Exists(j.FileName))Process.Start("explorer.exe","/select,"+Q(j.FileName));else OpenDir(j.Dir);}
@@ -189,7 +191,16 @@ partial class Downloader:Shell{
  static readonly System.Globalization.CultureInfo ru=System.Globalization.CultureInfo.GetCultureInfo("ru-RU");
  static string Size(double bytes){double mb=bytes/1048576;return mb>=1024?(mb/1024).ToString("0.##",ru)+" ГБ":mb>=10?mb.ToString("0",ru)+" МБ":mb.ToString("0.#",ru)+" МБ";}
  static string Span(double s){int n=(int)Math.Round(s);return n>=3600?n/3600+" ч "+n/60%60+" мин":n>=60?n/60+" мин "+n%60+" с":n+" с";}
- void Thumb(Job j){try{if(demo||j.Thumb==null||!j.Thumb.StartsWith("https://"))return;if(j.Art==null)j.Art=new BitmapImage(new Uri(j.Thumb));if(j.Ui!=null&&j.Ui.Image!=null)j.Ui.Image.Source=j.Art;}catch{}}
+ void Thumb(Job j){
+ if(demo||j.Thumb==null||!j.Thumb.StartsWith("https://"))return;
+ if(j.Art!=null){if(j.Ui!=null&&j.Ui.Image!=null)j.Ui.Image.Source=j.Art;return;}
+ if(!j.ArtBusy&&DateTime.UtcNow>=j.ArtNext)LoadArt(j);}
+ // A failed preview keeps the drawn picture and is tried again a minute later, on the next redraw.
+ async void LoadArt(Job j){
+ string source=j.Thumb;j.ArtBusy=true;BitmapImage art=null;
+ try{string url=Fetch.PickImage(new[]{source}),ff=Path.Combine(Component(1),"ffmpeg.exe");art=await Task.Run(()=>Fetch.Image(url,ff));}catch(Exception){}
+ j.ArtBusy=false;if(j.Thumb!=source){Thumb(j);return;}
+ j.Art=art;j.ArtNext=DateTime.UtcNow.AddMinutes(1);if(art!=null)Thumb(j);}
  void Update(Job j){var v=j.Ui;if(v==null)return;
  v.Name.Text=j.Title??j.Url;v.Name.ToolTip=v.Name.Text;v.Detail.Text=new Uri(j.Url).Host+"  ·  "+(j.Info??levels[j.Quality]).Replace("   •   ","  ·  ");
  if(v.Past!=null){double p=Math.Max(0,Math.Min(100,j.Percent));v.Past.Width=new GridLength(p,GridUnitType.Star);v.Rest.Width=new GridLength(100-p,GridUnitType.Star);}

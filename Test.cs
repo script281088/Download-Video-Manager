@@ -36,6 +36,8 @@ partial class Downloader {
  if(Fetch.Newer(0,"2026.12.12  /  stable","stable","2026.12.12")||!Fetch.Newer(0,"2026.12.12  /  stable","stable","2026.12.20")||!Fetch.Newer(0,"2026.12.12  /  stable","nightly","2026.12.12"))throw new Exception("yt-dlp comparison");
  if(Fetch.Newer(1,"N-130574 · 22.12.26  /  master","master","master · 2026-12-22")||!Fetch.Newer(1,"N-130574-gcd228d5f72-20261222  /  master","master","master · 2026-12-28"))throw new Exception("FFmpeg comparison");
  if(Fetch.Newer(2,"2.9.10  /  stable","stable","v2.9.10")||!Fetch.Newer(2,"2.9.10  /  stable","stable","v2.10.0"))throw new Exception("Deno comparison");
+ if(Fetch.PickImage(new[]{"https://i.ytimg.com/vi/abcdefghijk/default.jpg","https://i.ytimg.com/vi_webp/abcdefghijk/maxresdefault.webp"})!="https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg")throw new Exception("YouTube preview");
+ if(Fetch.PickImage(new[]{"https://a.org/1.jpg?x=1","https://a.org/2.webp"})!="https://a.org/1.jpg?x=1"||Fetch.PickImage(new[]{"https://a.org/2.webp"})!="https://a.org/2.webp"||Fetch.PickImage(new[]{"NA"})!=null||Fetch.PickImage(null)!=null)throw new Exception("Preview choice");
  // Four slow jobs check the limit. Two jobs with one title must take turns.
  w.cfg.Parallel=2;foreach(var tail in new[]{"slow/1","slow/2","slow/3","same/1","same/2"})w.cfg.Jobs.Add(new Job{Dir=dir,Url="https://example.org/"+tail,State=5});
  int peak=0;
@@ -43,7 +45,7 @@ partial class Downloader {
  timer.Tick+=(o,e)=>{var a=w.cfg.Jobs[0];var b=w.cfg.Jobs[1];peak=Math.Max(peak,w.cfg.Jobs.Count(j=>j.State==1));
  if(clock.Elapsed.TotalSeconds>60||w.cfg.Jobs.All(j=>j.State==3||j.State==4)){
  timer.Stop();var states=string.Join(",",w.cfg.Jobs.Select(j=>j.State));File.WriteAllText("test.log","states "+states+" peak "+peak+" "+a.Error+" "+b.Error+" "+b.Title+" "+b.Percent+" "+b.Info+" "+string.Join(" ",w.cfg.Jobs.Skip(2).Select(j=>j.Error)));
- app.Shutdown(states=="4,3,3,3,3,3,3"&&peak==2&&b.Percent==100&&b.Info.Contains("720")&&json.Deserialize<Config>(json.Serialize(w.cfg)).Jobs.Count==7?0:1);}};
+ app.Shutdown(File.Exists(Path.Combine(dir,"clean.log"))&&!File.Exists(Path.Combine(dir,"clean.bad"))&&states=="4,3,3,3,3,3,3"&&peak==2&&b.Percent==100&&b.Info.Contains("720")&&json.Deserialize<Config>(json.Serialize(w.cfg)).Jobs.Count==7?0:1);}};
  timer.Start();w.Dispatcher.BeginInvoke(new Action(w.Run));return app.Run();
  }catch(Exception e){File.WriteAllText("test.log",e.ToString());return 2;}}
  }
@@ -51,6 +53,7 @@ partial class Downloader {
 class Stub{
  public static int Main(string[] args){
  Console.OutputEncoding=new UTF8Encoding(false);
+ if(args.Contains("--rm-cache-dir")){File.AppendAllText(Directory.GetFiles(".","*.lock").Length>0?"clean.bad":"clean.log","x");Console.Error.WriteLine("Expected cleanup error");return 1;}
  if(args.Last().EndsWith("error")){Console.Error.WriteLine("Expected error");return 1;}
  var parts=args.Last().Split('/');
  if(parts.Length==5){
