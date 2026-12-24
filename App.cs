@@ -199,8 +199,10 @@ partial class Downloader:Shell{
  async void LoadArt(Job j){
  string source=j.Thumb;j.ArtBusy=true;BitmapImage art=null;
  try{string url=Fetch.PickImage(new[]{source}),ff=Path.Combine(Component(1),"ffmpeg.exe");art=await Task.Run(()=>Fetch.Image(url,ff));}catch(Exception){}
- j.ArtBusy=false;if(j.Thumb!=source){Thumb(j);return;}
- j.Art=art;j.ArtNext=DateTime.UtcNow.AddMinutes(1);if(art!=null)Thumb(j);}
+ // Always return to the window thread: a preview can start loading before the message loop does.
+ await Dispatcher.InvokeAsync(new Action(()=>{
+ j.ArtBusy=false;if(j.Thumb==source){j.Art=art;j.ArtNext=DateTime.UtcNow.AddMinutes(1);if(art==null)return;}
+ Thumb(j);}));}
  void Update(Job j){var v=j.Ui;if(v==null)return;
  v.Name.Text=j.Title??j.Url;v.Name.ToolTip=v.Name.Text;v.Detail.Text=new Uri(j.Url).Host+"  ·  "+(j.Info??levels[j.Quality]).Replace("   •   ","  ·  ");
  if(v.Past!=null){double p=Math.Max(0,Math.Min(100,j.Percent));v.Past.Width=new GridLength(p,GridUnitType.Star);v.Rest.Width=new GridLength(100-p,GridUnitType.Star);}

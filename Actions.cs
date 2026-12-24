@@ -91,6 +91,7 @@ partial class Downloader{
  j.Proc=null;await Dispatcher.InvokeAsync(new Action(Run));}
  [STAThread]static int Main(string[] args){try{
  System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
+ System.Threading.SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(System.Windows.Threading.Dispatcher.CurrentDispatcher));
  var test=args.Length>0&&args[0]=="/test";var w=new Downloader(test);if(test)w.cfg.Dir=@"C:\Users\User\Video\DownloadVideoManager";
  if(test){w.TestShots();return 0;}
  using(var m=new System.Threading.Mutex(false,@"Local\DownloadVideoUI1")){if(!m.WaitOne(0)){MessageBox.Show("Программа уже открыта.");return 0;}new Application().Run(w);}return 0;
