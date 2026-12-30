@@ -14,7 +14,9 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Forms=System.Windows.Forms;
 public class Job{
- public string Url,Dir,FileName,Title,Info,Size,Speed,Error,Thumb;
+ public string Url,Dir,FileName,Title,Info,Size,Speed,Error,Thumb,Channel;
+ // Local time, "yyyy-MM-dd HH:mm:ss". Empty for videos added before version 1.4.4.
+ public string Added;
  public int State,Quality;
  public double Percent;
  [ScriptIgnore]public Process Proc;
@@ -41,7 +43,7 @@ partial class Downloader:Shell{
  static string store=Paths.Profile;
  static string settings=Path.Combine(store,"queue.json");
  static JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=32000000};
- Config cfg=new Config();int filter;bool closing,demo,busy,installing,cleaning,cleaned,tight;
+ Config cfg=new Config();int filter;bool closing,demo,busy,installing,cleaning,cleaned,tight,newest=true;
  string[] filters={"Все загрузки","Загружаются","На паузе","Завершены","Ошибки","В очереди"};
  string[] icons={IconList,IconLoad,IconPause,IconCheck,IconAlert,IconClock};
  static readonly int[] navOrder={0,1,5,2,3,4};
@@ -55,7 +57,7 @@ partial class Downloader:Shell{
  TextBox search=new TextBox{Height=34,ToolTip="Поиск по названию или ссылке"};
  TextBox links=new TextBox{AcceptsReturn=true,FontSize=15,MaxLines=4,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,ToolTip="Несколько ссылок вставляйте по одной в строке"};
  ComboBox quality;
- Button pause,play,clear,prefsButton;
+ Button pause,play,clear,prefsButton,sortButton;
  DockPanel library;FrameworkElement prefsPage;ContentControl page=new ContentControl{Focusable=false};
  bool inPrefs;Action prefsSync;
  bool Ready(){return File.Exists(Path.Combine(Component(0),"yt-dlp.exe"));}
@@ -114,7 +116,19 @@ partial class Downloader:Shell{
  g.ColumnDefinitions.Add(new ColumnDefinition{Width=widths[i]<0?new GridLength(1,GridUnitType.Star):new GridLength(widths[i])});
  if(cells[i]==null)continue;Grid.SetColumn(cells[i],i);g.Children.Add(cells[i]);}return g;}
  void Refresh(){Draw();Save();}
- bool Shown(Job j){return (filter==0||filter==j.State)&&(j.Title+" "+j.Url).IndexOf(search.Text,StringComparison.OrdinalIgnoreCase)>=0;}
+ bool Shown(Job j){return (filter==0||filter==j.State)&&(j.Channel+" "+j.Title+" "+j.Url).IndexOf(search.Text,StringComparison.OrdinalIgnoreCase)>=0;}
+ // Videos without a date always go last. Videos added together keep their order. The queue itself is not reordered.
+ static List<Job> Sorted(IEnumerable<Job> list,bool newest){
+ var known=list.Where(j=>!string.IsNullOrEmpty(j.Added));
+ return (newest?known.OrderByDescending(j=>j.Added,StringComparer.Ordinal):known.OrderBy(j=>j.Added,StringComparer.Ordinal)).Concat(list.Where(j=>string.IsNullOrEmpty(j.Added))).ToList();}
+ static string Day(string added){return added==null||added.Length<10?"—":added.Substring(8,2)+"-"+added.Substring(5,2)+"-"+added.Substring(0,4);}
+ double[] ListColumns(){return new double[]{102,-1,tight?0:78,108,tight?170:194,tight?130:140,48};}
+ FrameworkElement ListHead(){
+ string hint=newest?"Сначала новые. Нажмите, чтобы показать сначала старые":"Сначала старые. Нажмите, чтобы показать сначала новые";
+ Button sort=null;sort=Btn("",()=>{newest=!newest;Draw();if(sortButton!=null)sortButton.Focus();});sortButton=sort;
+ sort.Content=Stack(true,T("Добавлено",13,null,true),Space(Pic(newest?IconDown:IconUp,Blue,12,2.4),5));sort.Height=30;sort.Padding=new Thickness(7,0,7,0);sort.Margin=new Thickness(-8,0,0,0);sort.HorizontalAlignment=HorizontalAlignment.Left;sort.ToolTip=hint;
+ System.Windows.Automation.AutomationProperties.SetName(sort,"Добавлено. "+hint);
+ var g=Columns(ListColumns(),T("Видео",13,Muted),null,T("Размер",13,Muted),sort,T("Состояние",13,Muted),null,null);g.Height=36;g.Margin=new Thickness(12,0,12,0);return g;}
  void Draw(){
  tight=(ActualWidth>0?ActualWidth:Width)<1180;
  nav.Children.Clear();rows.Children.Clear();heading.Text=filters[filter];
@@ -126,7 +140,8 @@ partial class Downloader:Shell{
  foreach(var j in cfg.Jobs)j.Ui=null;
  var shown=cfg.Jobs.Where(Shown).ToList();var active=shown.Where(j=>j.State==1).ToList();
  if(active.Count>0){rows.Children.Add(ActiveHead(counts[1]));foreach(var j in active){rows.Children.Add(Space(counts[1]==1?Large(j):Compact(j),0,0,0,8));Update(j);}rows.Children.Add(new Border{Height=6});}
- foreach(var j in shown.Where(j=>j.State!=1)){rows.Children.Add(Row(j));Update(j);}
+ var rest=Sorted(shown.Where(j=>j.State!=1),newest);if(rest.Count>0)rows.Children.Add(ListHead());
+ foreach(var j in rest){rows.Children.Add(Row(j));Update(j);}
  if(shown.Count==0)Empty(counts[0]==0);
  Totals();}
  static void NavLook(Button b,string icon,string name,string count,bool on){
@@ -182,7 +197,8 @@ partial class Downloader:Shell{
  var act=Btn(j.State==3?"Открыть папку":j.State==4?"Повторить":j.State==5?"Пауза":"Продолжить",()=>{
  if(j.State==3){if(File.Exists(j.FileName))Process.Start("explorer.exe","/select,"+Q(j.FileName));else OpenDir(j.Dir);}
  else if(j.State==5){Stop(j);Run();}else{j.State=5;Run();}});act.Margin=new Thickness(0);act.Padding=new Thickness(4,0,4,0);
- var g=Columns(new double[]{102,-1,tight?0:86,tight?182:216,140,48},Picture(j,86,48,5),Space(Caption(j,15,Muted),0,0,16),T(j.Size??"—"),Space(info,0,0,16),act,Space(RemoveButton(j,36,Muted),12));
+ var day=T(Day(j.Added));if(day.Text!="—")day.ToolTip=day.Text+" "+j.Added.Substring(11,5);
+ var g=Columns(ListColumns(),Picture(j,86,48,5),Space(Caption(j,15,Muted),0,0,16),T(j.Size??"—"),day,Space(info,0,0,16),act,Space(RemoveButton(j,36,Muted),12));
  g.Height=65;g.Margin=new Thickness(12,0,12,0);
  if(j.State==3){v.Name.Cursor=Cursors.Hand;v.Name.MouseLeftButtonUp+=(o,e)=>{if(File.Exists(j.FileName)&&Regex.IsMatch(j.FileName,@"\.(mp4|webm|mkv|mov|avi|m4v)$",RegexOptions.IgnoreCase))Process.Start(j.FileName);else OpenDir(j.Dir);};
  if(j.Fresh){Reveal(status,true,0);j.Fresh=false;}}
@@ -204,7 +220,9 @@ partial class Downloader:Shell{
  j.ArtBusy=false;if(j.Thumb==source){j.Art=art;j.ArtNext=DateTime.UtcNow.AddMinutes(1);if(art==null)return;}
  Thumb(j);}));}
  void Update(Job j){var v=j.Ui;if(v==null)return;
- v.Name.Text=j.Title??j.Url;v.Name.ToolTip=v.Name.Text;v.Detail.Text=new Uri(j.Url).Host+"  ·  "+(j.Info??levels[j.Quality]).Replace("   •   ","  ·  ");
+ v.Name.Text=j.Title??j.Url;v.Name.ToolTip=v.Name.Text;v.Detail.Inlines.Clear();
+ bool named=!string.IsNullOrEmpty(j.Channel);var source=new System.Windows.Documents.Run(named?j.Channel:new Uri(j.Url).Host);if(named){source.FontWeight=FontWeights.SemiBold;source.Foreground=B(Ink);}
+ v.Detail.Inlines.Add(source);v.Detail.Inlines.Add(new System.Windows.Documents.Run("  ·  "+(j.Info??levels[j.Quality]).Replace("   •   ","  ·  ")));
  if(v.Past!=null){double p=Math.Max(0,Math.Min(100,j.Percent));v.Past.Width=new GridLength(p,GridUnitType.Star);v.Rest.Width=new GridLength(100-p,GridUnitType.Star);}
  if(v.Percent==null)return;bool ending=j.Percent>=100;
  v.Percent.Text=j.Percent.ToString("0")+" %";v.Rate.Text=ending?"Обработка":j.Rate>0?Size(j.Rate)+"/с":"—";v.Left.Text=!ending&&j.Eta>0?Span(j.Eta):"—";
