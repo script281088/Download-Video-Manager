@@ -34,15 +34,19 @@ partial class Downloader{
  if(urls.Count==0||urls.Any(x=>!Valid(x))){Say(urls.Count==0?"Вставьте ссылку на видео.":"Проверьте ссылки HTTP или HTTPS: по одной в строке.");links.Focus();return;}
  if(!demo&&!Ready()){Prefs();return;}
  var folder=Paths.Writable(cfg.Dir);
- foreach(var x in urls)cfg.Jobs.Add(new Job{Url=x,Dir=folder,Quality=qualityOrder[quality.SelectedIndex],State=5});
+ var now=DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture);
+ foreach(var x in urls)cfg.Jobs.Add(new Job{Url=x,Added=now,Dir=folder,Quality=qualityOrder[quality.SelectedIndex],State=5});
  filter=0;search.Clear();links.Clear();Run();}
  static bool Valid(string x){Uri u;return !Regex.IsMatch(x,"[\"\\s\\\\]")&&Uri.TryCreate(x,UriKind.Absolute,out u)&&(u.Scheme=="http"||u.Scheme=="https")&&u.Host!="";}
  void Stop(Job j){var proc=j.Proc;if(proc!=null&&!proc.HasExited){
  using(var kill=Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"taskkill.exe"),"/PID "+proc.Id+" /T /F"){UseShellExecute=false,CreateNoWindow=true}))kill.WaitForExit(3000);
  if(!proc.HasExited)proc.Kill();}
  j.Proc=null;j.State=2;j.Speed="";j.Rate=j.Eta=0;}
+ // Videos added before version 1.4.4 keep the old name, so that their partial files are found.
+ static string OutputName(Job j){return (string.IsNullOrEmpty(j.Added)?"":"%(channel&{} - |)s")+"%(title)s.%(ext)s";}
+ static string FileTitle(Job j){return (string.IsNullOrEmpty(j.Added)||string.IsNullOrEmpty(j.Channel)?"":j.Channel+" - ")+j.Title;}
  // Two jobs that would write the same file must not run together.
- bool Clash(Job j){return cfg.Jobs.Any(x=>x!=j&&x.State==1&&string.Equals(x.Dir,j.Dir,StringComparison.OrdinalIgnoreCase)&&(x.Url==j.Url||(j.Title!=null&&string.Equals(x.Title,j.Title,StringComparison.OrdinalIgnoreCase))));}
+ bool Clash(Job j){return cfg.Jobs.Any(x=>x!=j&&x.State==1&&string.Equals(x.Dir,j.Dir,StringComparison.OrdinalIgnoreCase)&&(x.Url==j.Url||(j.Title!=null&&string.Equals(FileTitle(x),FileTitle(j),StringComparison.OrdinalIgnoreCase))));}
  // The yt-dlp cache is shared by all downloads, so it is cleared only while none of them is running.
  async void CleanCache(){
  cleaning=true;Refresh();var folder=Component(0);
@@ -61,9 +65,9 @@ partial class Downloader{
  string ff=File.Exists(Path.Combine(Component(1),"ffmpeg.exe"))?" --ffmpeg-location "+Q(Path.Combine(Component(1),"ffmpeg.exe")):"";
  string deno=File.Exists(Path.Combine(Component(2),"deno.exe"))?" --js-runtimes "+Q("deno:"+Path.Combine(Component(2),"deno.exe")):"";
  return "--ignore-config --no-playlist --no-simulate --no-overwrites --continue --progress --newline --encoding utf-8 --windows-filenames --trim-filenames 170 "+
- "--print "+Q("before_dl:PICS%(thumbnails.:.url)j")+" --print "+Q("before_dl:META%(title)j|%(resolution)s|%(duration_string)s|%(thumbnail)s")+" --print "+Q("after_move:FILE%(filepath)s")+
+ "--print "+Q("before_dl:PICS%(thumbnails.:.url)j")+" --print "+Q("before_dl:CHAN%(channel|)j")+" --print "+Q("before_dl:META%(title)j|%(resolution)s|%(duration_string)s|%(thumbnail)s")+" --print "+Q("after_move:FILE%(filepath)s")+
  " --progress-template "+Q("download:PROG%(progress._percent_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s")+
- ff+deno+limit+" -P "+Q(j.Dir.Replace("%","%%")+"\\.")+" -o "+Q("%(title)s.%(ext)s")+" -- "+Q(j.Url);}
+ ff+deno+limit+" -P "+Q(j.Dir.Replace("%","%%")+"\\.")+" -o "+Q(OutputName(j))+" -- "+Q(j.Url);}
  static double Number(string s){double n;return double.TryParse(s.Trim().TrimEnd('%'),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out n)&&!double.IsNaN(n)&&!double.IsInfinity(n)?n:-1;}
  void SetThumb(Job j,string[] list){
  var url=Fetch.PickImage(list);if(url==null)return;
@@ -71,6 +75,7 @@ partial class Downloader{
  void LineReceived(Job j,string line){
  if(line.StartsWith("META")){var a=line.Substring(4).Split('|');if(a.Length>=4){j.Title=json.Deserialize<string>(string.Join("|",a.Take(a.Length-3)));j.Info=a[a.Length-3]+"   •   "+a[a.Length-2];if(j.Thumb==null)SetThumb(j,new[]{a.Last()});
  if(j.Proc!=null&&Clash(j)){Stop(j);j.State=5;Run();return;}}}
+ else if(line.StartsWith("CHAN"))j.Channel=json.Deserialize<string>(line.Substring(4));
  else if(line.StartsWith("PICS"))SetThumb(j,json.Deserialize<string[]>(line.Substring(4)));
  else if(line.StartsWith("FILE"))j.FileName=line.Substring(4);
  else if(line.StartsWith("PROG")){var a=line.Substring(4).Split('|');if(a.Length>=6){
@@ -85,7 +90,7 @@ partial class Downloader{
  while((line=await proc.StandardOutput.ReadLineAsync())!=null)if(j.Proc==proc)try{LineReceived(j,line);}catch{}
  string errors=await err;await Task.Run(()=>proc.WaitForExit());if(j.Proc!=proc)return;
  if(proc.ExitCode!=0||!File.Exists(j.FileName))throw new Exception(string.IsNullOrWhiteSpace(errors)?"Не найден итоговый файл. Проверьте версию yt-dlp и ссылку.":errors);
- j.Size=Size(new FileInfo(j.FileName).Length);j.Fresh=true;j.State=3;j.Title=Path.GetFileName(j.FileName);j.Percent=100;
+ j.Size=Size(new FileInfo(j.FileName).Length);j.Fresh=true;j.State=3;j.Title=j.Title??Path.GetFileName(j.FileName);j.Percent=100;
  }catch(Exception e){if(j.Proc!=proc)return;j.Error=e.Message;j.State=4;}
  finally{proc.Dispose();}
  j.Proc=null;await Dispatcher.InvokeAsync(new Action(Run));}
@@ -96,15 +101,15 @@ partial class Downloader{
  if(test){w.TestShots();return 0;}
  using(var m=new System.Threading.Mutex(false,@"Local\DownloadVideoUI1")){if(!m.WaitOne(0)){MessageBox.Show("Программа уже открыта.");return 0;}new Application().Run(w);}return 0;
  }catch(Exception e){if(args.Length>0)File.WriteAllText("failure.log",e.ToString());else MessageBox.Show(e.Message,"Download Video");return 1;}}
- Job Sample(int state,string title,double percent,double total,double rate){
- var j=new Job{State=state,Url="https://example.org/video/"+cfg.Jobs.Count,Quality=2,Dir=@"C:\Мои видео",Percent=percent};cfg.Jobs.Add(j);
+ Job Sample(int state,string title,double percent,double total,double rate,string channel="",string added=null){
+ var j=new Job{State=state,Url="https://example.org/video/"+cfg.Jobs.Count,Quality=2,Dir=@"C:\Мои видео",Percent=percent,Added=added};cfg.Jobs.Add(j);LineReceived(j,"CHAN"+json.Serialize(channel));
  LineReceived(j,"META"+json.Serialize(title)+"|1920×1080|12:43|NA");double all=total*1048576,done=all*percent/100;
  if(total>0)LineReceived(j,string.Format(System.Globalization.CultureInfo.InvariantCulture,"PROG {0:0.0}%|{1:0}|{2:0}|NA|{3:0}|{4:0}",percent,done,all,rate*1048576,rate>0?(all-done)/(rate*1048576):0));return j;}
  void TestShots(){
  TestTheme();FirstRun();CheckMotion();cfg.Parallel=3;
- var first=Sample(1,"Северное побережье",46.1,210,3);var second=Sample(1,"Лесные тропы",72,320,2.4);var third=Sample(1,"Зимняя дорога",15,140,1.8);
- Sample(5,"Путешествие в горы",0,180,0);Sample(2,"Ночная съёмка в городе",46,86,0);Sample(3,"Основы монтажа • Урок 01.mp4",100,154,0);
- var bad=Sample(4,"Архитектура старых кварталов",0,0,0);bad.Error="ERROR: [generic] Нет ответа от сайта";
+ var first=Sample(1,"Северное побережье",46.1,210,3,"Дальние маршруты","2026-12-31 00:05:00");var second=Sample(1,"Лесные тропы",72,320,2.4,"Тихий лес","2026-12-31 00:05:00");var third=Sample(1,"Зимняя дорога",15,140,1.8,"Дальние маршруты","2026-12-31 00:06:00");
+ Sample(3,"Основы монтажа. Урок 01",100,154,0);Sample(2,"Ночная съёмка в городе",46,86,0,"Городской кадр","2026-12-29 18:12:00");
+ var bad=Sample(4,"Архитектура старых кварталов",0,0,0,"Городской кадр","2026-12-24 09:30:00");bad.Error="ERROR: [generic] Нет ответа от сайта";Sample(5,"Путешествие в горы",0,180,0,"Дальние маршруты","2026-12-30 21:40:00");
  if(first.Percent!=46.1||Valid("file:///C:/test")||!Valid("https://example.org/?a=1&b=2")||Reason(bad.Error)!="Нет ответа от сайта")throw new Exception("Test");
  ApplyTheme(1,false);Draw();Render("preview.png");Width=1040;Draw();Render("small.png");Width=1260;ApplyTheme(2,false);Draw();Render("dark.png");
  Prefs();Render("updates-dark.png");ApplyTheme(1,false);Render("updates.png");inPrefs=false;
